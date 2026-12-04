@@ -77,6 +77,10 @@ flowchart LR
 
 자세한 내용은 [기획서](docs/PROPOSAL.md)를 보세요.
 
+## 협업 방법
+
+브랜치 → PR → 작업 보고서 공유 → 전원 확인 후 머지 순서로 작업합니다. 브랜치 이름, 커밋·PR 작성 규칙은 [협업 지침서](CONTRIBUTING.md)를 보세요.
+
 ## 리포 구조
 
 ```
@@ -91,6 +95,7 @@ edge-injection-guard/
 ├── experiments/     # 4조건 평가 스크립트, 결과(CSV), 그래프
 ├── demo/            # 시연 시나리오, 백업 영상
 └── docs/            # 기획서, 보고서, 회로도
+    └── worklogs/    # PR별 작업 보고서
 ```
 
 ## 빠른 시작
