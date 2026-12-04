@@ -109,11 +109,11 @@ python -m experiments.run_all --out experiments/results/
 
 ## 팀
 
-| 이름 | 파트 | 담당 | 주요 폴더 |
+| 역할군 | 담당자 | 맡는 일 | 주요 폴더 |
 |---|---|---|---|
-| 김민우 | 비전·엣지 성능 | YOLO, TensorRT FP32/FP16/INT8 변환, 지연시간·메모리 측정, 카메라 vs 카메라+무게 실험 (+ OCR·전이학습 확장) | `vision/` |
-| 정한솔 | LLM·보안 실험 | 공격 유형 설계, 데이터셋 제작·검수, Colab LoRA 파인튜닝·GGUF 변환, 4조건 실험·실패 분석 | `dataset/` `finetune/` `llm/` `experiments/` |
-| 이명섭 | 하드웨어·통합 | Arduino(로드셀·LED·부저·서보), MQTT, 실행 전 검증(guard), 오케스트레이터·전체 루프 통합 | `firmware/` `guard/` `orchestrator/` |
+| **A. 비전·엣지 성능** | 김민우 | YOLO + TensorRT 변환 + 지연시간·메모리 측정 (+ OCR 확장) | `vision/` |
+| **B. 데이터·모델·실험** | 이명섭 | 데이터셋(공격 유형 설계 포함) + Colab 파인튜닝 + 4조건 실험 | `dataset/` `finetune/` `llm/` `experiments/` |
+| **C. 하드웨어·통합** | 정한솔 | Arduino(로드셀·LED·부저) + MQTT + 실행 전 검증 + 전체 루프 통합 | `firmware/` `guard/` `orchestrator/` |
 
 공동: 시연 시나리오·리허설, 백업 영상, 보고서·발표 자료
 
