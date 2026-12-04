@@ -1,0 +1,295 @@
+{
+  "version": 1,
+  "author": "Packing station demo",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-breadboard-half",
+      "id": "bb",
+      "top": 171,
+      "left": 306,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-arduino-uno",
+      "id": "uno",
+      "top": 103,
+      "left": -5,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-hx711",
+      "id": "scale",
+      "top": -5,
+      "left": 326,
+      "attrs": {
+        "type": "5kg"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "check",
+      "top": 30,
+      "left": 162,
+      "attrs": {
+        "color": "blue",
+        "label": "CHECK",
+        "key": "c"
+      }
+    },
+    {
+      "type": "wokwi-slide-switch",
+      "id": "bottle",
+      "top": 30,
+      "left": 62,
+      "attrs": {
+        "value": "0"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "pass",
+      "top": 199.2,
+      "left": 393.6,
+      "attrs": {
+        "color": "green",
+        "label": "PASS"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "fail",
+      "top": 199.2,
+      "left": 518.4,
+      "attrs": {
+        "color": "red",
+        "label": "RECHECK"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": 254.75,
+      "left": 360.2,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r2",
+      "top": 254.75,
+      "left": 485,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "buzz",
+      "top": 54,
+      "left": 528,
+      "attrs": {
+        "volume": "0.4"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "switchLabel",
+      "top": 4,
+      "left": 5,
+      "attrs": {
+        "text": "BOTTLE: YES / NO"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "scale:VCC",
+      "uno:5V",
+      "red",
+      [
+        "v-20",
+        "h-105",
+        "v300"
+      ]
+    ],
+    [
+      "scale:GND",
+      "uno:GND.2",
+      "black",
+      [
+        "v-10",
+        "h-95",
+        "v310"
+      ]
+    ],
+    [
+      "scale:DT",
+      "uno:3",
+      "blue",
+      [
+        "v24",
+        "h-136"
+      ]
+    ],
+    [
+      "scale:SCK",
+      "uno:2",
+      "purple",
+      [
+        "v36",
+        "h-136"
+      ]
+    ],
+    [
+      "check:1.l",
+      "uno:4",
+      "blue",
+      [
+        "h-5",
+        "v45"
+      ]
+    ],
+    [
+      "check:2.l",
+      "uno:GND.1",
+      "black",
+      [
+        "h-10",
+        "v61"
+      ]
+    ],
+    [
+      "bottle:1",
+      "uno:GND.1",
+      "black",
+      [
+        "v10",
+        "h-19"
+      ]
+    ],
+    [
+      "bottle:2",
+      "uno:5",
+      "gray",
+      [
+        "v24",
+        "h69"
+      ]
+    ],
+    [
+      "uno:8",
+      "buzz:2",
+      "gold",
+      [
+        "v-30",
+        "h397"
+      ]
+    ],
+    [
+      "buzz:1",
+      "bb:tn.23",
+      "black",
+      [
+        "v55.3"
+      ]
+    ],
+    [
+      "uno:GND.3",
+      "bb:tn.1",
+      "black",
+      [
+        "h110",
+        "v-101.2"
+      ]
+    ],
+    [
+      "uno:7",
+      "bb:4t.d",
+      "green",
+      [
+        "v-17",
+        "h146",
+        "v155.8"
+      ]
+    ],
+    [
+      "uno:6",
+      "bb:17t.d",
+      "red",
+      [
+        "v-8",
+        "h273",
+        "v146.8"
+      ]
+    ],
+    [
+      "r1:1",
+      "bb:4t.e",
+      "",
+      []
+    ],
+    [
+      "r1:2",
+      "bb:10t.e",
+      "",
+      []
+    ],
+    [
+      "pass:C",
+      "bb:9t.c",
+      "",
+      []
+    ],
+    [
+      "pass:A",
+      "bb:10t.c",
+      "",
+      []
+    ],
+    [
+      "r2:1",
+      "bb:17t.e",
+      "",
+      []
+    ],
+    [
+      "r2:2",
+      "bb:23t.e",
+      "",
+      []
+    ],
+    [
+      "fail:C",
+      "bb:22t.c",
+      "",
+      []
+    ],
+    [
+      "fail:A",
+      "bb:23t.c",
+      "",
+      []
+    ],
+    [
+      "bb:9t.d",
+      "bb:tn.5",
+      "black",
+      [
+        "h-17",
+        "v-57.5"
+      ]
+    ],
+    [
+      "bb:22t.d",
+      "bb:tn.16",
+      "black",
+      [
+        "h-17",
+        "v-57.5"
+      ]
+    ]
+  ],
+  "dependencies": {}
+}
