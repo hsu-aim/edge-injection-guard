@@ -1,0 +1,5 @@
+# 모델·결과물은 커밋하지 않는다 (CONTRIBUTING.md 3절)
+*.pt
+*.onnx
+*.engine
+captures/

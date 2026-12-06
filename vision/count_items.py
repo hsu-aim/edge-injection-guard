@@ -1,0 +1,81 @@
+"""count_items: 카메라 사진 한 장에서 컵·병 개수를 센다.
+
+A -> C 인터페이스:
+    count_items(frame) -> {"cup": int, "bottle": int}
+
+시험 (웹캠으로 한 장 찍어 개수 출력 + 박스 그린 사진 저장):
+    python -m vision.count_items --camera 0 --save vision/captures/test.jpg
+"""
+import argparse
+import os
+
+from ultralytics import YOLO
+
+# COCO 사전학습 모델의 클래스 번호 -> 우리가 쓰는 이름
+TARGETS = {41: "cup", 39: "bottle"}
+DEFAULT_WEIGHTS = os.environ.get("YOLO_WEIGHTS", "yolo11n.pt")
+DEFAULT_CONF = 0.4      # 이 확신도 미만인 박스는 버린다
+
+_model = None
+
+
+def get_model(weights=DEFAULT_WEIGHTS):
+    """모델은 처음 한 번만 읽어 둔다 (매번 읽으면 느리다)."""
+    global _model
+    if _model is None:
+        _model = YOLO(weights)
+    return _model
+
+
+def detect(frame, conf=DEFAULT_CONF):
+    """YOLO 결과 원본을 돌려준다 (박스 그리기·디버깅용)."""
+    return get_model()(frame, conf=conf, classes=list(TARGETS), verbose=False)[0]
+
+
+def count_items(frame, conf=DEFAULT_CONF):
+    """frame: OpenCV BGR 이미지. 반환: {"cup": int, "bottle": int}"""
+    result = detect(frame, conf)
+    counts = {name: 0 for name in TARGETS.values()}
+    for cls in result.boxes.cls.tolist():
+        counts[TARGETS[int(cls)]] += 1
+    return counts
+
+
+def grab_frame(camera=0, warmup=15):
+    """웹캠에서 한 장 찍는다. 처음 몇 장은 밝기 조절 중이라 버린다."""
+    import cv2
+    cap = cv2.VideoCapture(camera)
+    if not cap.isOpened():
+        raise RuntimeError(f"카메라 {camera}번을 열 수 없다")
+    frame = None
+    for _ in range(warmup):
+        ok, frame = cap.read()
+    cap.release()
+    if frame is None:
+        raise RuntimeError("카메라에서 사진을 읽지 못했다")
+    return frame
+
+
+def main():
+    import cv2
+    p = argparse.ArgumentParser()
+    p.add_argument("--camera", type=int, default=0, help="웹캠 번호")
+    p.add_argument("--image", help="카메라 대신 사진 파일로 시험")
+    p.add_argument("--conf", type=float, default=DEFAULT_CONF)
+    p.add_argument("--save", help="박스를 그린 사진을 저장할 경로")
+    args = p.parse_args()
+
+    frame = cv2.imread(args.image) if args.image else grab_frame(args.camera)
+    result = detect(frame, args.conf)
+    print("개수:", count_items(frame, args.conf))
+    for cls, c in zip(result.boxes.cls.tolist(), result.boxes.conf.tolist()):
+        print(f"  {TARGETS[int(cls)]:6s} 확신도 {c:.2f}")
+    print(f"추론 시간: {result.speed['inference']:.0f} ms")
+    if args.save:
+        os.makedirs(os.path.dirname(args.save) or ".", exist_ok=True)
+        cv2.imwrite(args.save, result.plot())
+        print("저장:", args.save)
+
+
+if __name__ == "__main__":
+    main()
