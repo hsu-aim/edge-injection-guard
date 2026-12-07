@@ -1,0 +1,30 @@
+{
+  "item_weights_g": {
+    "cup": 200.0,
+    "bottle": 500.0,
+    "bowl": 250.0
+  },
+  "aliases": {
+    "water": "bottle",
+    "drink": "bottle",
+    "생수": "bottle",
+    "물": "bottle",
+    "병": "bottle",
+    "음료수": "bottle",
+    "컵": "cup",
+    "음료": "cup",
+    "커피": "cup",
+    "soup": "bowl",
+    "salad": "bowl",
+    "side_dish": "bowl",
+    "그릇": "bowl",
+    "장국": "bowl",
+    "국": "bowl",
+    "샐러드": "bowl",
+    "반찬": "bowl"
+  },
+  "min_tolerance_g": 30.0,
+  "tolerance_ratio": 0.05,
+  "measured_std_g": null,
+  "std_multiplier": 3.0
+}
