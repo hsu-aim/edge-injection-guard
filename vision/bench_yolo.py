@@ -1,12 +1,13 @@
 """bench_yolo: 모델 파일(.pt / .engine / .onnx)별로 count_items 속도를 잰다.
 
-같은 사진을 모든 모델에 넣고, 준비 실행(warmup) 뒤 여러 번 반복해서
-전처리 / 추론 / 후처리 / 전체(count_items 한 번) 시간을 따로 기록한다.
+같은 사진을 실제 카메라 프레임 크기(기본 640x480)로 만든 뒤 모든 모델에 넣고,
+준비 실행(warmup) 뒤 여러 번 반복해서 전처리 / 추론 / 후처리 / 전체(count_items 한 번)
+시간을 따로 기록한다.
 
-공정한 비교를 위해 기본으로 사진을 정사각형으로 채워(--no-square로 끔)
-모든 모델이 똑같이 640x640 입력을 받게 한다.
-(.pt는 원래 직사각형 입력을 쓸 수 있어서, 그대로 두면 .engine(640x640 고정)보다
- 처리할 픽셀이 적어 유리해진다.)
+공정한 비교를 위해 rect=False로 예측해서 모든 모델이 똑같이 640x640 입력을 받게 한다.
+(YOLO predict는 기본이 rect=True라 .pt와 동적 크기 엔진은 640x480 그대로 넣어
+ 처리할 픽셀이 적어 유리해진다. 고정 크기 .engine은 항상 640x640.)
+640x480 -> 640x640 채우기(letterbox)는 YOLO 전처리 안에서 일어나므로 전처리 시간에 포함된다.
 
 실행 예 (Jetson, 저장소 루트에서):
     python -m vision.bench_yolo --image vision/captures/angle45.png --runs 100 \\
@@ -28,16 +29,6 @@ import numpy as np
 from ultralytics import YOLO
 
 from vision.count_items import DEFAULT_CONF, counts_from_result, detect
-
-
-def pad_square(img, value=114):
-    """사진을 가운데에 두고 회색으로 채워 정사각형으로 만든다 (YOLO letterbox와 같은 색)."""
-    h, w = img.shape[:2]
-    s = max(h, w)
-    out = np.full((s, s, 3), value, dtype=img.dtype)
-    y, x = (s - h) // 2, (s - w) // 2
-    out[y:y + h, x:x + w] = img
-    return out
 
 
 def power_mode():
@@ -68,16 +59,16 @@ def summarize(xs):
             "min": xs[0], "max": xs[-1]}
 
 
-def bench_one(path, frame, runs, warmup, conf):
+def bench_one(path, frame, runs, warmup, conf, rect):
     model = YOLO(path, task="detect")
     for _ in range(warmup):                       # 첫 실행들은 준비 시간이 섞여서 버린다
-        detect(frame, conf, model)
+        detect(frame, conf, model, rect=rect)
     pre, inf, post, wall = [], [], [], []
     counts = confs = None
     mismatch = False
     for _ in range(runs):
         t0 = time.perf_counter()
-        r = detect(frame, conf, model)
+        r = detect(frame, conf, model, rect=rect)
         c = counts_from_result(r)                 # count_items 한 번과 같은 일
         wall.append((time.perf_counter() - t0) * 1000)
         pre.append(r.speed["preprocess"])
@@ -100,7 +91,8 @@ def main():
     p.add_argument("--runs", type=int, default=100)
     p.add_argument("--warmup", type=int, default=10)
     p.add_argument("--conf", type=float, default=DEFAULT_CONF)
-    p.add_argument("--no-square", action="store_true", help="정사각형 채우기를 끈다")
+    p.add_argument("--rect", action="store_true",
+                   help="YOLO 기본(rect=True)대로 직사각형 입력 허용. 기본은 끔(모든 모델 640x640)")
     p.add_argument("--resize", default="640x480",
                    help="카메라 해상도로 줄여서 측정 (예: 640x480, 1280x720). 'none'이면 원본 그대로")
     p.add_argument("--note", default="", help="측정 조건 메모 (예: 'jetson_clocks ON')")
@@ -120,19 +112,17 @@ def main():
         y, x = (h - nh) // 2, (w - nw) // 2
         canvas[y:y + nh, x:x + nw] = small
         frame = canvas
-    frame_size = f"{frame.shape[1]}x{frame.shape[0]}"   # 카메라 프레임 크기 (정사각형 채우기 전)
-    if not args.no_square:
-        frame = pad_square(frame)
+    frame_size = f"{frame.shape[1]}x{frame.shape[0]}"   # 카메라 프레임 크기
 
     env = {"device": device_name(), "power": power_mode(), "image": os.path.basename(args.image),
-           "frame": frame_size, "square_input": f"{frame.shape[1]}x{frame.shape[0]}",
+           "frame": frame_size, "rect": args.rect,
            "runs": args.runs, "warmup": args.warmup, "note": args.note}
     print(f"[환경] {env}")
 
     rows = []
     for path in args.models:
         print(f"\n== {path}")
-        res = bench_one(path, frame, args.runs, args.warmup, args.conf)
+        res = bench_one(path, frame, args.runs, args.warmup, args.conf, args.rect)
         for k in ("pre", "inf", "post", "wall"):
             s = res[k]
             print(f"  {k:5s} mean {s['mean']:7.2f}  median {s['median']:7.2f}  p95 {s['p95']:7.2f} ms")

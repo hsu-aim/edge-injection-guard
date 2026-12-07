@@ -27,11 +27,12 @@ def get_model(weights=DEFAULT_WEIGHTS):
     return _model
 
 
-def detect(frame, conf=DEFAULT_CONF, model=None):
+def detect(frame, conf=DEFAULT_CONF, model=None, **kwargs):
     """YOLO 결과 원본을 돌려준다 (박스 그리기·디버깅·속도 측정용).
-    model을 주면 그 모델을 쓰고, 안 주면 YOLO_WEIGHTS 모델을 쓴다."""
+    model을 주면 그 모델을 쓰고, 안 주면 YOLO_WEIGHTS 모델을 쓴다.
+    kwargs는 YOLO predict 옵션으로 그대로 넘긴다 (예: rect=False)."""
     m = model if model is not None else get_model()
-    return m(frame, conf=conf, classes=list(TARGETS), verbose=False)[0]
+    return m(frame, conf=conf, classes=list(TARGETS), verbose=False, **kwargs)[0]
 
 
 def counts_from_result(result):
