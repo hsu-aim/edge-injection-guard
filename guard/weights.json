@@ -1,0 +1,19 @@
+{
+  "item_weights_g": {
+    "cup": 200.0,
+    "bottle": 500.0
+  },
+  "aliases": {
+    "water": "bottle",
+    "생수": "bottle",
+    "물": "bottle",
+    "병": "bottle",
+    "컵": "cup",
+    "음료": "cup",
+    "커피": "cup"
+  },
+  "min_tolerance_g": 30.0,
+  "tolerance_ratio": 0.05,
+  "measured_std_g": null,
+  "std_multiplier": 3.0
+}
