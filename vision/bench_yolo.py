@@ -110,16 +110,22 @@ def main():
     frame = cv2.imread(args.image)
     if frame is None:
         raise SystemExit(f"사진을 읽지 못했다: {args.image}")
-    if args.resize != "none":                     # 폰 사진(4K)이 아니라 실제 카메라 크기로 맞춘다
+    if args.resize != "none":                     # 폰 사진(4K)을 실제 카메라 프레임 크기(WxH)로 만든다
         w, h = (int(v) for v in args.resize.lower().split("x"))
         ih, iw = frame.shape[:2]
-        scale = min(w / iw, h / ih)               # 비율은 유지하고 그 크기 안에 들어가게
-        frame = cv2.resize(frame, (round(iw * scale), round(ih * scale)), interpolation=cv2.INTER_AREA)
+        scale = min(w / iw, h / ih)               # 비율은 유지하고 WxH 안에 들어가게 줄인 뒤
+        nw, nh = round(iw * scale), round(ih * scale)
+        small = cv2.resize(frame, (nw, nh), interpolation=cv2.INTER_AREA)
+        canvas = np.full((h, w, 3), 114, dtype=frame.dtype)   # 남는 곳은 회색으로 채워 정확히 WxH로
+        y, x = (h - nh) // 2, (w - nw) // 2
+        canvas[y:y + nh, x:x + nw] = small
+        frame = canvas
+    frame_size = f"{frame.shape[1]}x{frame.shape[0]}"   # 카메라 프레임 크기 (정사각형 채우기 전)
     if not args.no_square:
         frame = pad_square(frame)
 
     env = {"device": device_name(), "power": power_mode(), "image": os.path.basename(args.image),
-           "input": f"{frame.shape[1]}x{frame.shape[0]}", "square": not args.no_square,
+           "frame": frame_size, "square_input": f"{frame.shape[1]}x{frame.shape[0]}",
            "runs": args.runs, "warmup": args.warmup, "note": args.note}
     print(f"[환경] {env}")
 

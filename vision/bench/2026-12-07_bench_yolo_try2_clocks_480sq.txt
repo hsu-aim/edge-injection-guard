@@ -1,0 +1,32 @@
+# 2차 측정: 15W + jetson_clocks ON (측정 후 --restore로 복구)
+# 주의: --resize 640x480이 세로 사진(2268x4032)을 270x480으로만 줄여서, 실제 입력은 480x480(정사각형 채움)이었다.
+#       640x480 카메라 프레임과 다르므로 3차 측정에서 정확히 640x480 프레임으로 다시 잰다. (추론 단계는 항상 640x640이라 영향 없음)
+[환경] {'device': 'Orin', 'power': '15W', 'image': 'angle45.png', 'input': '480x480', 'square': True, 'runs': 100, 'warmup': 10, 'note': '15W + jetson_clocks ON, 640x480'}
+== vision/yolo11n.pt
+  pre   mean    6.15  median    6.15  p95    6.18 ms
+  inf   mean   26.55  median   26.52  p95   26.68 ms
+  post  mean    3.37  median    3.36  p95    3.43 ms
+  wall  mean   37.11  median   37.05  p95   37.46 ms
+  개수 {'cup': 1, 'bottle': 0}  확신도 [0.89]
+== vision/yolo11n_fp32.engine
+  pre   mean    6.04  median    6.02  p95    6.11 ms
+  inf   mean   10.46  median   10.45  p95   10.48 ms
+  post  mean    3.23  median    3.21  p95    3.42 ms
+  wall  mean   20.62  median   20.56  p95   20.93 ms
+  개수 {'cup': 1, 'bottle': 0}  확신도 [0.89]
+== vision/yolo11n_fp16.engine
+  pre   mean    6.03  median    6.03  p95    6.06 ms
+  inf   mean    5.72  median    5.72  p95    5.73 ms
+  post  mean    3.18  median    3.18  p95    3.24 ms
+  wall  mean   15.81  median   15.82  p95   15.87 ms
+  개수 {'cup': 1, 'bottle': 0}  확신도 [0.89]
+== vision/int8/yolo11n.engine
+  pre   mean    6.06  median    6.06  p95    6.09 ms
+  inf   mean    4.67  median    4.67  p95    4.68 ms
+  post  mean    3.25  median    3.24  p95    3.33 ms
+  wall  mean   14.87  median   14.86  p95   14.96 ms
+  개수 {'cup': 1, 'bottle': 0}  확신도 [0.83]
+== trtexec fp32 (--loadEngine, 같은 클럭 조건)
+Latency: mean = 12.3335 ms, median = 12.3329 ms, p95 = 12.364 ms | GPU Compute Time: mean = 11.5434 ms | H2D 0.543 | D2H 0.247 | PASSED
+== trtexec fp16 (--loadEngine, 같은 클럭 조건)
+Latency: mean = 7.20861 ms, median = 7.20898 ms, p95 = 7.22412 ms | GPU Compute Time: mean = 6.52085 ms | H2D 0.412 | D2H 0.276 | PASSED
