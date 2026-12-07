@@ -1,6 +1,12 @@
 """실행 전 검증(guard) 패키지."""
 
-from guard.verifier import ExecutionGuard, GuardDecision, VALID_STATES
+from guard.verifier import (
+    ExecutionGuard,
+    GuardDecision,
+    OrderUpdateDecision,
+    VALID_STATES,
+    VALID_UPDATE_SOURCES,
+)
 from guard.weights import (
     WeightConfig,
     build_tray_inspection,
@@ -13,7 +19,9 @@ from guard.weights import (
 __all__ = [
     "ExecutionGuard",
     "GuardDecision",
+    "OrderUpdateDecision",
     "VALID_STATES",
+    "VALID_UPDATE_SOURCES",
     "WeightConfig",
     "build_tray_inspection",
     "compute_expected_weight",
