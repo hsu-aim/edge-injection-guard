@@ -1,0 +1,29 @@
+# 1차 측정 (참고용, 조건 보완 전)
+# Jetson Orin Nano Super, 15W, jetson_clocks 미적용(클럭 변동), 입력: 폰 사진 4032x2268을 정사각형으로 채움(4032x4032) -> 640x640
+# python -m vision.bench_yolo --image vision/captures/angle45.png --runs 100 --warmup 10 --models vision/yolo11n.pt vision/yolo11n_fp32.engine vision/yolo11n_fp16.engine vision/int8/yolo11n.engine
+# 문제: 전처리 시간에 4K 사진 축소 비용이 섞임, CPU 클럭이 고정되지 않음 -> 2차 측정에서 보완
+[환경] {'device': 'Orin', 'power': '15W', 'image': 'angle45.png', 'square': True, 'runs': 100, 'warmup': 10}
+== vision/yolo11n.pt
+  pre   mean   10.18  median   10.17  p95   10.24 ms
+  inf   mean   27.47  median   27.32  p95   27.47 ms
+  post  mean    3.35  median    3.35  p95    3.40 ms
+  wall  mean   42.08  median   41.90  p95   42.20 ms
+  개수 {'cup': 1, 'bottle': 0}  확신도 [0.9]
+== vision/yolo11n_fp32.engine
+  pre   mean   18.56  median   18.73  p95   18.81 ms
+  inf   mean   20.00  median   20.00  p95   20.05 ms
+  post  mean    5.58  median    5.58  p95    5.71 ms
+  wall  mean   45.77  median   45.93  p95   46.20 ms
+  개수 {'cup': 1, 'bottle': 0}  확신도 [0.9]
+== vision/yolo11n_fp16.engine
+  pre   mean   16.74  median   17.12  p95   17.24 ms
+  inf   mean   10.97  median   10.97  p95   11.00 ms
+  post  mean    5.19  median    5.22  p95    5.48 ms
+  wall  mean   34.36  median   34.81  p95   35.10 ms
+  개수 {'cup': 1, 'bottle': 0}  확신도 [0.9]
+== vision/int8/yolo11n.engine
+  pre   mean   15.39  median   15.77  p95   16.02 ms
+  inf   mean    8.73  median    8.72  p95    8.76 ms
+  post  mean    4.96  median    4.96  p95    5.40 ms
+  wall  mean   30.47  median   30.85  p95   31.39 ms
+  개수 {'cup': 1, 'bottle': 0}  확신도 [0.88]

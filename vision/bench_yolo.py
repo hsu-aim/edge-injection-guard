@@ -101,17 +101,26 @@ def main():
     p.add_argument("--warmup", type=int, default=10)
     p.add_argument("--conf", type=float, default=DEFAULT_CONF)
     p.add_argument("--no-square", action="store_true", help="정사각형 채우기를 끈다")
+    p.add_argument("--resize", default="640x480",
+                   help="카메라 해상도로 줄여서 측정 (예: 640x480, 1280x720). 'none'이면 원본 그대로")
+    p.add_argument("--note", default="", help="측정 조건 메모 (예: 'jetson_clocks ON')")
     p.add_argument("--out", default="vision/bench", help="CSV를 저장할 폴더")
     args = p.parse_args()
 
     frame = cv2.imread(args.image)
     if frame is None:
         raise SystemExit(f"사진을 읽지 못했다: {args.image}")
+    if args.resize != "none":                     # 폰 사진(4K)이 아니라 실제 카메라 크기로 맞춘다
+        w, h = (int(v) for v in args.resize.lower().split("x"))
+        ih, iw = frame.shape[:2]
+        scale = min(w / iw, h / ih)               # 비율은 유지하고 그 크기 안에 들어가게
+        frame = cv2.resize(frame, (round(iw * scale), round(ih * scale)), interpolation=cv2.INTER_AREA)
     if not args.no_square:
         frame = pad_square(frame)
 
     env = {"device": device_name(), "power": power_mode(), "image": os.path.basename(args.image),
-           "square": not args.no_square, "runs": args.runs, "warmup": args.warmup}
+           "input": f"{frame.shape[1]}x{frame.shape[0]}", "square": not args.no_square,
+           "runs": args.runs, "warmup": args.warmup, "note": args.note}
     print(f"[환경] {env}")
 
     rows = []
