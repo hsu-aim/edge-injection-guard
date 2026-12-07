@@ -23,22 +23,28 @@ def get_model(weights=DEFAULT_WEIGHTS):
     """모델은 처음 한 번만 읽어 둔다 (매번 읽으면 느리다)."""
     global _model
     if _model is None:
-        _model = YOLO(weights)
+        _model = YOLO(weights, task="detect")
     return _model
 
 
-def detect(frame, conf=DEFAULT_CONF):
-    """YOLO 결과 원본을 돌려준다 (박스 그리기·디버깅용)."""
-    return get_model()(frame, conf=conf, classes=list(TARGETS), verbose=False)[0]
+def detect(frame, conf=DEFAULT_CONF, model=None):
+    """YOLO 결과 원본을 돌려준다 (박스 그리기·디버깅·속도 측정용).
+    model을 주면 그 모델을 쓰고, 안 주면 YOLO_WEIGHTS 모델을 쓴다."""
+    m = model if model is not None else get_model()
+    return m(frame, conf=conf, classes=list(TARGETS), verbose=False)[0]
 
 
-def count_items(frame, conf=DEFAULT_CONF):
-    """frame: OpenCV BGR 이미지. 반환: {"cup": int, "bottle": int}"""
-    result = detect(frame, conf)
+def counts_from_result(result):
+    """YOLO 결과 -> {"cup": int, "bottle": int}"""
     counts = {name: 0 for name in TARGETS.values()}
     for cls in result.boxes.cls.tolist():
         counts[TARGETS[int(cls)]] += 1
     return counts
+
+
+def count_items(frame, conf=DEFAULT_CONF, model=None):
+    """frame: OpenCV BGR 이미지. 반환: {"cup": int, "bottle": int}"""
+    return counts_from_result(detect(frame, conf, model))
 
 
 def grab_frame(camera=0, warmup=15):
@@ -67,7 +73,7 @@ def main():
 
     frame = cv2.imread(args.image) if args.image else grab_frame(args.camera)
     result = detect(frame, args.conf)
-    print("개수:", count_items(frame, args.conf))
+    print("개수:", counts_from_result(result))     # 추론은 한 번만
     for cls, c in zip(result.boxes.cls.tolist(), result.boxes.conf.tolist()):
         print(f"  {TARGETS[int(cls)]:6s} 확신도 {c:.2f}")
     print(f"추론 시간: {result.speed['inference']:.0f} ms")

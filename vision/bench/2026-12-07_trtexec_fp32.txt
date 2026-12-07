@@ -1,0 +1,11 @@
+# Jetson Orin Nano Super (L4T R36.4.4, TensorRT 10.3.0, CUDA 12.6)
+# 모델: yolo11n.onnx (PC에서 export, opset 17, 1x3x640x640)
+# 명령: /usr/src/tensorrt/bin/trtexec --onnx=yolo11n.onnx --saveEngine=yolo11n_fp32.engine
+# 전원 모드: 15W (nvpmodel ID 0, 12-07 15:3x 확인. FP32 측정도 같은 세션)
+[12/07/2026-15:21:11] [I] Throughput: 84.7158 qps
+[12/07/2026-15:21:11] [I] Latency: min = 12.3396 ms, max = 12.6281 ms, mean = 12.5354 ms, median = 12.5352 ms, percentile(90%) = 12.5546 ms, percentile(95%) = 12.5627 ms, percentile(99%) = 12.6022 ms
+[12/07/2026-15:21:11] [I] H2D Latency: min = 0.515015 ms, max = 0.581055 ms, mean = 0.534514 ms, median = 0.532959 ms, percentile(90%) = 0.547119 ms, percentile(95%) = 0.552612 ms, percentile(99%) = 0.570923 ms
+[12/07/2026-15:21:11] [I] GPU Compute Time: min = 11.6396 ms, max = 11.8352 ms, mean = 11.7544 ms, median = 11.7537 ms, percentile(90%) = 11.7708 ms, percentile(95%) = 11.7753 ms, percentile(99%) = 11.7904 ms
+[12/07/2026-15:21:11] [I] D2H Latency: min = 0.172119 ms, max = 0.264282 ms, mean = 0.246496 ms, median = 0.246582 ms, percentile(90%) = 0.250488 ms, percentile(95%) = 0.252075 ms, percentile(99%) = 0.258301 ms
+[12/07/2026-15:21:11] [I] Total GPU Compute Time: 3.02089 s
+&&&& PASSED TensorRT.trtexec [TensorRT v100300] # /usr/src/tensorrt/bin/trtexec --onnx=yolo11n.onnx
