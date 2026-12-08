@@ -3,4 +3,5 @@
 *.onnx
 *.engine
 captures/
+synth_images/
 __pycache__/

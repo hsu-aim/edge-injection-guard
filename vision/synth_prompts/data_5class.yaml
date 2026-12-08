@@ -1,0 +1,14 @@
+# YOLO11n 2단계 전이학습용 5종 서빙 트레이 데이터셋 설정 (PR #16 표준 키 일치)
+# 생성된 이미지(vision/synth_images/)와 라벨(labels/train, val, test)을 배치한 뒤 학습에 사용
+
+path: vision/synth_images
+train: images/train
+val: images/val
+test: images/test
+
+names:
+  0: main
+  1: drink
+  2: cup
+  3: soup
+  4: side_dish
