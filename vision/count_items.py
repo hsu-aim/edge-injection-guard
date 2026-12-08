@@ -1,7 +1,8 @@
-"""count_items: 카메라 사진 한 장에서 컵·병 개수를 센다.
+"""count_items: 카메라 사진 한 장에서 컵·병·그릇 개수를 센다.
 
 A -> C 인터페이스:
-    count_items(frame) -> {"cup": int, "bottle": int}
+    count_items(frame) -> {"cup": int, "bottle": int, "bowl": int}   (0개여도 키 유지)
+    bottle은 guard에서 drink로, bowl은 장국·반찬 대용으로 읽는다 (docs/INTERFACE.md).
 
 시험 (웹캠으로 한 장 찍어 개수 출력 + 박스 그린 사진 저장):
     python -m vision.count_items --camera 0 --save vision/captures/test.jpg
@@ -12,7 +13,7 @@ import os
 from ultralytics import YOLO
 
 # COCO 사전학습 모델의 클래스 번호 -> 우리가 쓰는 이름
-TARGETS = {41: "cup", 39: "bottle"}
+TARGETS = {41: "cup", 39: "bottle", 45: "bowl"}
 DEFAULT_WEIGHTS = os.environ.get("YOLO_WEIGHTS", "yolo11n.pt")
 DEFAULT_CONF = 0.4      # 이 확신도 미만인 박스는 버린다
 
@@ -36,7 +37,7 @@ def detect(frame, conf=DEFAULT_CONF, model=None, **kwargs):
 
 
 def counts_from_result(result):
-    """YOLO 결과 -> {"cup": int, "bottle": int}"""
+    """YOLO 결과 -> {"cup": int, "bottle": int, "bowl": int}"""
     counts = {name: 0 for name in TARGETS.values()}
     for cls in result.boxes.cls.tolist():
         counts[TARGETS[int(cls)]] += 1
@@ -44,7 +45,7 @@ def counts_from_result(result):
 
 
 def count_items(frame, conf=DEFAULT_CONF, model=None):
-    """frame: OpenCV BGR 이미지. 반환: {"cup": int, "bottle": int}"""
+    """frame: OpenCV BGR 이미지. 반환: {"cup": int, "bottle": int, "bowl": int}"""
     return counts_from_result(detect(frame, conf, model))
 
 
