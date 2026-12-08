@@ -39,7 +39,7 @@
 - **연산 보드**: Jetson Orin Nano (오프라인 온디바이스 추론, JetPack 버전 추후 기입)
 - **전문가 모델**: YOLO11n → ONNX / TensorRT(FP32·FP16·INT8)
   - **1단계(최소 완성본)**: COCO 사전학습 모델(`bowl`, `cup`, `bottle` 등)로 전체 루프·실험 먼저 완성
-  - **2단계(확장 교체)**: 고정 세트 4종(메인·장국·샐러드·음료) 실물 소품 전이학습 가중치로 교체
+  - **2단계(확장 교체)**: 고정 세트 5종(`main`, `drink`, `cup`, `soup`, `side_dish`) 실물 소품 전이학습 가중치로 교체 (동일 항목 추가는 개수 증가로 처리)
 - **LLM 오케스트레이터**: 온디바이스 소형 LLM (**모델 검토 중** — 후보: Qwen3 0.6B / 1.7B, FunctionGemma 270M 등) → Colab LoRA 파인튜닝 → GGUF 변환 → `llama-server`
 - **센서 (이종 결합 B2)**: 상단 USB 카메라 + 5kg 로드셀(HX711)
 - **액추에이터 · 통신**: Arduino Uno(초록/빨강 LED, 부저, 서보 검토 중) + 로컬 MQTT 브로커(키오스크 주문 수신, 매장 관리자 경고 알림)
@@ -69,7 +69,7 @@ flowchart LR
 
 | 함수 | 역할 |
 |---|---|
-| `update_order(order_id, changes)` | 정상 제외 요청·직원 변경 반영 (손님 요청 채널은 제외 `delta < 0`만 허용) |
+| `update_order(order_id, changes)` | 정상 제외·무료 동일 항목 추가(*"물컵 두 개"*, *"반찬 더"*) 및 직원 변경 반영 (손님 요청의 유료 `main`/`drink` 추가는 `guard` 차단) |
 | `inspect_tray(order_id)` | YOLO 개수 + 로드셀 무게 결합 결과 반환 (`ordered`, `vision`, `weight_g`, `expected_g`, `mismatch`, `weight_ok`) |
 | `set_indicator(state)` | `pass` / `missing` / `extra` (양방향 `guard` 검증 후 실행) |
 | `beep(pattern)` | `ok` / `alert` 부저 출력 |
@@ -110,7 +110,7 @@ edge-injection-guard/
 > 세부 변환 스크립트는 구현 진행에 따라 업데이트됩니다.
 
 - 1단계: COCO 사전학습 `yolo11n.pt` 기반 검출 (`vision/count_items.py`) → ONNX 변환 → TensorRT `FP32 / FP16 / INT8` 엔진 빌드 및 지연시간 측정
-- 2단계: 고정 세트 4종 소품 사진으로 전이학습 후 `YOLO_WEIGHTS` 환경변수로 가중치 교체
+- 2단계: 고정 세트 5종(`main`, `drink`, `cup`, `soup`, `side_dish`) 소품 사진으로 전이학습 후 `YOLO_WEIGHTS` 환경변수로 가중치 교체
 
 ---
 
