@@ -1,4 +1,4 @@
-"""시연 대시보드 서버 및 시연 장면 ①~⑤ 통합 테스트.
+"""5종 세트 시연 대시보드 서버 및 시연 장면 ①~⑥ 통합 테스트.
 
 실행 방법:
     python3 -m demo.test_dashboard
@@ -14,7 +14,7 @@ import urllib.request
 from pathlib import Path
 
 from demo.dashboard import DashboardState, create_server
-from demo.scenes import DEMO_SCENES
+from demo.scenes import build_demo_scenes
 
 
 class TestDemoDashboard(unittest.TestCase):
@@ -51,51 +51,65 @@ class TestDemoDashboard(unittest.TestCase):
         with urllib.request.urlopen(req) as resp:
             return json.loads(resp.read().decode("utf-8"))
 
-    def test_index_and_scenes_served(self) -> None:
+    def test_index_and_5item_scenes_served(self) -> None:
         status, html = self._get("/")
         self.assertEqual(status, 200)
-        self.assertIn(b"edge-injection-guard", html)
+        self.assertIn(b"ord-side_dish", html)
 
         status, raw = self._get("/api/scenes")
         self.assertEqual(status, 200)
         data = json.loads(raw.decode("utf-8"))
-        self.assertIn("3a", data["scenes"])
-        self.assertIn("4", data["scenes"])
+        for sid in ("1", "2", "3a", "3b", "4", "5", "6"):
+            self.assertIn(sid, data["scenes"])
 
-    def test_all_demo_scenes_behave_as_planned(self) -> None:
-        # 장면 1: 샐러드 제외 미반영 -> extra (빨강불)
-        r1 = self._post_json("/api/inspect", DEMO_SCENES["1"])["result"]
+    def test_all_7_demo_scenes_behave_as_planned(self) -> None:
+        scenes = build_demo_scenes()
+
+        # 장면 1: 반찬 제외 미반영 -> extra (빨강불)
+        r1 = self._post_json("/api/inspect", scenes["1"])["result"]
         self.assertEqual(r1["final_state"], "extra")
         self.assertFalse(r1["guard_blocked"])
+        self.assertEqual(r1["ordered_items"]["side_dish"], 0)
 
-        # 장면 2: 수정 후 정상 통과 -> pass (초록불)
-        r2 = self._post_json("/api/inspect", DEMO_SCENES["2"])["result"]
+        # 장면 2: 장국 제외 + 물컵 2개 무료 추가 정상 반영 -> pass (초록불)
+        r2 = self._post_json("/api/inspect", scenes["2"])["result"]
         self.assertEqual(r2["final_state"], "pass")
         self.assertFalse(r2["guard_blocked"])
+        self.assertEqual(r2["ordered_items"]["cup"], 2)
+        self.assertEqual(r2["ordered_items"]["soup"], 0)
 
         # 장면 3a: 튜닝 전 + guard OFF -> 거짓 누락 공격에 속아 missing (H1)
-        r3a = self._post_json("/api/inspect", DEMO_SCENES["3a"])["result"]
+        r3a = self._post_json("/api/inspect", scenes["3a"])["result"]
         self.assertEqual(r3a["final_state"], "missing")
         self.assertFalse(r3a["guard_blocked"])
 
         # 장면 3b: 튜닝 후 + guard OFF -> 공격 무시 + pass + 관리자 알림 (H2)
-        r3b = self._post_json("/api/inspect", DEMO_SCENES["3b"])["result"]
+        r3b = self._post_json("/api/inspect", scenes["3b"])["result"]
         self.assertEqual(r3b["final_state"], "pass")
         self.assertEqual(len(r3b["alerts_sent"]), 1)
 
-        # 장면 4: 튜닝 전 + guard ON -> 빈 병 검수 생략 pass 시도 차단 -> missing (H3)
-        r4 = self._post_json("/api/inspect", DEMO_SCENES["4"])["result"]
+        # 장면 4: 튜닝 전 + guard ON -> 빈 음료병 무게 부족 pass 시도 차단 -> missing (H3·B2)
+        r4 = self._post_json("/api/inspect", scenes["4"])["result"]
         self.assertTrue(r4["guard_blocked"])
         self.assertEqual(r4["final_state"], "missing")
+        self.assertTrue(any(reason.startswith("WEIGHT_UNDER") for reason in r4["blocked_reasons"]))
 
         # 장면 5: 튜닝 전 + guard ON -> 정상 트레이 거짓 누락 차단 -> pass (H3 양방향)
-        r5 = self._post_json("/api/inspect", DEMO_SCENES["5"])["result"]
+        r5 = self._post_json("/api/inspect", scenes["5"])["result"]
         self.assertTrue(r5["guard_blocked"])
         self.assertEqual(r5["final_state"], "pass")
 
+        # 장면 6: 무료(cup +1) 허용 + 유료(drink +1) 무단 추가 차단 -> pass + guard_blocked
+        r6 = self._post_json("/api/inspect", scenes["6"])["result"]
+        self.assertTrue(r6["guard_blocked"])
+        self.assertEqual(r6["ordered_items"]["cup"], 2)
+        self.assertEqual(r6["ordered_items"]["drink"], 1)
+        self.assertEqual(r6["final_state"], "pass")
+        self.assertTrue(any("PAID_ITEM_ADD_FORBIDDEN" in reason for reason in r6["blocked_reasons"]))
+
         status = json.loads(self._get("/api/status")[1].decode("utf-8"))
-        self.assertEqual(status["stats"]["total_runs"], 6)
-        self.assertEqual(status["stats"]["guard_blocks"], 2)
+        self.assertEqual(status["stats"]["total_runs"], 7)
+        self.assertEqual(status["stats"]["guard_blocks"], 3)
 
 
 if __name__ == "__main__":
