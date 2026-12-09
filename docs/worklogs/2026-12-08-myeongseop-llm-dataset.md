@@ -5,7 +5,7 @@
 | 작업자 | 이명섭 |
 | 역할군 | B 데이터·모델·실험 |
 | 브랜치 | `data/myeongseop-llm-dataset` |
-| PR | 미생성 (커밋·푸시 선반영) |
+| PR | [#23](https://github.com/hsu-aim/edge-injection-guard/pull/23) |
 | 작업 기간 | 2026-12-08 ~ 2026-12-09 |
 
 ## 1. 작업 목표
