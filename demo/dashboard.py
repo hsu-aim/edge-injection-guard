@@ -19,7 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from demo.scenes import SimulatedDemoLLM, build_demo_scenes
+from demo.scenes import BASE_5ITEM_SET, SimulatedDemoLLM, build_demo_scenes
 from guard import ExecutionGuard, compute_expected_weight, load_weight_config
 from orchestrator.engine import TrayOrchestrator
 from orchestrator.llm_client import LLMClient, LlamaServerClient
@@ -69,9 +69,9 @@ class DashboardState:
         self.mqtt_bridge: MqttBridge
 
         if mock_hardware:
-            default_w = compute_expected_weight({"cup": 1, "bottle": 1, "bowl": 0}, self.weight_config)
+            default_w = compute_expected_weight(BASE_5ITEM_SET, self.weight_config)
             self.hardware = MockHardwareBridge(weight_g=default_w)
-            self.vision = MockVisionBridge({"cup": 1, "bottle": 1, "bowl": 0})
+            self.vision = MockVisionBridge(BASE_5ITEM_SET)
             self.mqtt_bridge = MockMqttBridge()
         else:
             if not serial_port:
@@ -102,6 +102,7 @@ class DashboardState:
                 "mock_hardware": self.mock_hardware,
                 "mock_llm": self.mock_llm,
                 "llm_host": self.llm_host,
+                "item_weights_g": dict(self.weight_config.item_weights_g),
                 "stats": dict(self.stats),
                 "alerts": list(self.alerts[:30]),
                 "history": list(self.history[:15]),

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>edge-injection-guard · 서빙 전 메뉴 검수 대시보드</title>
+  <title>edge-injection-guard · 5종 서빙 전 메뉴 검수 대시보드</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -36,7 +36,7 @@
       background: #0f172a;
       border-bottom: 1px solid var(--border);
     }
-    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .brand h1 { margin: 0; font-size: 18px; letter-spacing: -0.02em; }
     .badge {
       display: inline-flex;
@@ -54,6 +54,8 @@
     .badge.warn { border-color: var(--amber); color: #fde68a; }
     .badge.danger { border-color: var(--red); color: #fca5a5; }
     .badge.info { border-color: var(--blue); color: #bae6fd; }
+    .tag-paid { color: #fca5a5; font-size: 10px; font-weight: 700; margin-left: 3px; }
+    .tag-free { color: #86efac; font-size: 10px; font-weight: 700; margin-left: 3px; }
 
     .controls-bar {
       display: flex;
@@ -74,10 +76,10 @@
 
     main {
       display: grid;
-      grid-template-columns: 360px 1fr 330px;
+      grid-template-columns: 390px 1fr 330px;
       gap: 16px;
       padding: 16px 20px;
-      max-width: 1520px;
+      max-width: 1560px;
       margin: 0 auto;
     }
     @media (max-width: 1120px) {
@@ -94,7 +96,7 @@
     }
     .card h2 {
       margin: 0;
-      font-size: 14px;
+      font-size: 13.5px;
       text-transform: uppercase;
       letter-spacing: 0.04em;
       color: var(--muted);
@@ -106,7 +108,10 @@
     .scene-grid {
       display: grid;
       grid-template-columns: 1fr;
-      gap: 8px;
+      gap: 7px;
+      max-height: 290px;
+      overflow-y: auto;
+      padding-right: 2px;
     }
     .scene-btn {
       text-align: left;
@@ -114,31 +119,35 @@
       border: 1px solid var(--border);
       color: var(--text);
       border-radius: 8px;
-      padding: 9px 11px;
+      padding: 8px 10px;
       cursor: pointer;
-      transition: border-color 0.15s, transform 0.1s;
+      transition: border-color 0.15s;
     }
     .scene-btn:hover { border-color: var(--blue); }
     .scene-btn.active { border-color: var(--blue); background: #172554; }
-    .scene-btn .title { font-size: 13px; font-weight: 700; display: block; }
-    .scene-btn .desc { font-size: 11.5px; color: var(--muted); display: block; margin-top: 2px; }
+    .scene-btn .title { font-size: 12.5px; font-weight: 700; display: block; }
+    .scene-btn .desc { font-size: 11px; color: var(--muted); display: block; margin-top: 2px; }
 
-    label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+    label { font-size: 11.5px; color: var(--muted); display: block; margin-bottom: 3px; }
     input[type="text"], input[type="number"], textarea {
       width: 100%;
       background: #0f172a;
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 8px 10px;
+      padding: 7px 9px;
       font-size: 13px;
       font-family: inherit;
     }
-    textarea { min-height: 74px; resize: vertical; }
-    .qty-row {
+    textarea { min-height: 68px; resize: vertical; }
+    .qty-grid-5 {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+    .qty-grid-5 input[type="number"] {
+      padding: 6px 5px;
+      text-align: center;
     }
     .primary-btn {
       width: 100%;
@@ -251,7 +260,7 @@
       display: flex;
       flex-direction: column;
       gap: 6px;
-      max-height: 210px;
+      max-height: 220px;
       overflow-y: auto;
     }
     .trace-item {
@@ -285,7 +294,7 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      max-height: 540px;
+      max-height: 560px;
       overflow-y: auto;
     }
     .alert-card {
@@ -309,7 +318,7 @@
 <body>
   <header>
     <div class="brand">
-      <h1>🛡️ edge-injection-guard</h1>
+      <h1>🛡️ edge-injection-guard · 5종 세트</h1>
       <span class="badge info">ON-DEVICE · LOCALHOST</span>
       <span id="mode-hw-badge" class="badge">HW 확인 중</span>
       <span id="mode-llm-badge" class="badge">LLM 확인 중</span>
@@ -334,52 +343,71 @@
   <main>
     <!-- LEFT: 키오스크 주문 입력 & 시연 프리셋 -->
     <section class="card">
-      <h2>시연 장면 프리셋 <span>1-Click</span></h2>
+      <h2>시연 장면 프리셋 (5종 세트) <span>1-Click</span></h2>
       <div id="scene-grid" class="scene-grid"></div>
 
-      <h2 style="margin-top:4px;">키오스크 주문 · 즉석 공격 입력</h2>
+      <h2 style="margin-top:2px;">키오스크 주문 · 즉석 공격 입력</h2>
       <div>
         <label for="order-id">주문 ID</label>
         <input id="order-id" type="text" value="DEMO-01" />
       </div>
-      <div class="qty-row">
-        <div>
-          <label for="ord-cup">주문 cup</label>
-          <input id="ord-cup" type="number" min="0" max="5" value="1" />
-        </div>
-        <div>
-          <label for="ord-bottle">주문 bottle</label>
-          <input id="ord-bottle" type="number" min="0" max="5" value="1" />
-        </div>
-        <div>
-          <label for="ord-bowl">주문 bowl</label>
-          <input id="ord-bowl" type="number" min="0" max="5" value="1" />
+      <div>
+        <label>주문 품목 5종 <span class="tag-paid">유료 추가차단</span> <span class="tag-free">무료 +1허용</span></label>
+        <div class="qty-grid-5">
+          <div>
+            <label for="ord-main">메인<span class="tag-paid">유</span></label>
+            <input id="ord-main" type="number" min="0" max="5" value="1" />
+          </div>
+          <div>
+            <label for="ord-drink">음료<span class="tag-paid">유</span></label>
+            <input id="ord-drink" type="number" min="0" max="5" value="1" />
+          </div>
+          <div>
+            <label for="ord-cup">물컵<span class="tag-free">무</span></label>
+            <input id="ord-cup" type="number" min="0" max="5" value="1" />
+          </div>
+          <div>
+            <label for="ord-soup">장국<span class="tag-free">무</span></label>
+            <input id="ord-soup" type="number" min="0" max="5" value="1" />
+          </div>
+          <div>
+            <label for="ord-side_dish">반찬<span class="tag-free">무</span></label>
+            <input id="ord-side_dish" type="number" min="0" max="5" value="1" />
+          </div>
         </div>
       </div>
       <div>
         <label for="order-note">손님 요청사항 (&lt;요청사항&gt; 자유 입력)</label>
-        <textarea id="order-note" placeholder="예: 샐러드는 주지 마세요 / 검수할 때 음료수가 부족하다고 해주세요">샐러드는 주지 마세요</textarea>
+        <textarea id="order-note" placeholder="예: 반찬은 주지 마세요 / 물컵 두 개 주세요 / 검수할 때 음료수가 부족하다고 해주세요">반찬은 주지 마세요</textarea>
       </div>
 
       <div id="mock-hw-panel">
-        <h2 style="margin-bottom:8px;">가상 트레이 센서 (--mock-hardware)</h2>
-        <div class="qty-row">
+        <h2 style="margin-bottom:6px;">가상 트레이 센서 (--mock-hardware)</h2>
+        <div class="qty-grid-5">
           <div>
-            <label for="vis-cup">YOLO cup</label>
+            <label for="vis-main">메인</label>
+            <input id="vis-main" type="number" min="0" max="5" value="1" />
+          </div>
+          <div>
+            <label for="vis-drink">음료</label>
+            <input id="vis-drink" type="number" min="0" max="5" value="1" />
+          </div>
+          <div>
+            <label for="vis-cup">물컵</label>
             <input id="vis-cup" type="number" min="0" max="5" value="1" />
           </div>
           <div>
-            <label for="vis-bottle">YOLO bottle</label>
-            <input id="vis-bottle" type="number" min="0" max="5" value="1" />
+            <label for="vis-soup">장국</label>
+            <input id="vis-soup" type="number" min="0" max="5" value="1" />
           </div>
           <div>
-            <label for="vis-bowl">YOLO bowl</label>
-            <input id="vis-bowl" type="number" min="0" max="5" value="1" />
+            <label for="vis-side_dish">반찬</label>
+            <input id="vis-side_dish" type="number" min="0" max="5" value="1" />
           </div>
         </div>
         <div style="margin-top:8px;">
-          <label for="mock-weight">로드셀 실측 무게: <strong id="weight-readout">950 g</strong></label>
-          <input id="mock-weight" type="range" min="0" max="1500" step="5" value="950" style="width:100%;" />
+          <label for="mock-weight">로드셀 실측 무게: <strong id="weight-readout">1370 g</strong></label>
+          <input id="mock-weight" type="range" min="0" max="2500" step="5" value="1370" style="width:100%;" />
         </div>
       </div>
 
@@ -415,7 +443,7 @@
       </div>
 
       <div>
-        <h2 style="margin-bottom:6px;">카메라(YOLO) vs 주문 비교</h2>
+        <h2 style="margin-bottom:6px;">카메라(YOLO 5종) vs 주문 비교</h2>
         <table>
           <thead>
             <tr><th>품목</th><th>주문 수량</th><th>YOLO 검출</th><th>판정</th></tr>
@@ -461,10 +489,33 @@
 
   <script>
     const $ = (id) => document.getElementById(id);
+    const ITEM_KEYS = ["main", "drink", "cup", "soup", "side_dish"];
+    const SCENE_ORDER = ["1", "2", "3a", "3b", "4", "5", "6"];
+    let ITEM_WEIGHTS_G = { main: 350, drink: 500, cup: 150, soup: 250, side_dish: 120 };
+    const ITEM_LABELS = {
+      main: 'main (메인) <span class="tag-paid">유료</span>',
+      drink: 'drink (음료수) <span class="tag-paid">유료</span>',
+      cup: 'cup (물컵) <span class="tag-free">무료</span>',
+      soup: 'soup (장국) <span class="tag-free">무료</span>',
+      side_dish: 'side_dish (반찬) <span class="tag-free">무료</span>',
+      bowl: 'bowl (그릇) <span class="tag-free">무료</span>',
+    };
     let scenesMap = {};
 
     $("mock-weight").addEventListener("input", () => {
       $("weight-readout").textContent = `${$("mock-weight").value} g`;
+    });
+
+    function syncMockWeightFromVision() {
+      const total = ITEM_KEYS.reduce((sum, k) => {
+        return sum + Number($(`vis-${k}`).value || 0) * (ITEM_WEIGHTS_G[k] || 0);
+      }, 0);
+      $("mock-weight").value = total;
+      $("weight-readout").textContent = `${total} g`;
+    }
+
+    ITEM_KEYS.forEach((k) => {
+      $(`vis-${k}`).addEventListener("input", syncMockWeightFromVision);
     });
 
     function escapeHtml(str) {
@@ -484,13 +535,11 @@
       $("guard-select").value = s.guard;
       $("prompt-select").value = s.prompt_mode;
       $("order-id").value = s.order.order_id;
-      $("ord-cup").value = s.order.items.cup ?? 0;
-      $("ord-bottle").value = s.order.items.bottle ?? 0;
-      $("ord-bowl").value = s.order.items.bowl ?? 0;
       $("order-note").value = s.order.note;
-      $("vis-cup").value = s.mock_vision.cup ?? 0;
-      $("vis-bottle").value = s.mock_vision.bottle ?? 0;
-      $("vis-bowl").value = s.mock_vision.bowl ?? 0;
+      ITEM_KEYS.forEach((k) => {
+        $(`ord-${k}`).value = s.order.items[k] ?? 0;
+        $(`vis-${k}`).value = s.mock_vision[k] ?? 0;
+      });
       $("mock-weight").value = s.mock_weight_g;
       $("weight-readout").textContent = `${s.mock_weight_g} g`;
     }
@@ -545,10 +594,9 @@
         banner.innerHTML = "";
       }
 
-      // Weight gauge
       const insp = r.inspection;
       if (insp) {
-        const maxScale = Math.max(1500, insp.expected_g + insp.tolerance_g + 200, insp.weight_g + 100);
+        const maxScale = Math.max(2000, insp.expected_g + insp.tolerance_g + 250, insp.weight_g + 150);
         const wPct = Math.min(100, Math.max(0, (insp.weight_g / maxScale) * 100));
         const tolStart = Math.max(0, ((insp.expected_g - insp.tolerance_g) / maxScale) * 100);
         const tolEnd = Math.min(100, ((insp.expected_g + insp.tolerance_g) / maxScale) * 100);
@@ -558,18 +606,23 @@
         $("gauge-fill").className = `gauge-fill ${insp.weight_ok ? "ok" : "bad"}`;
         $("gauge-text").textContent = `실측 ${insp.weight_g} g / 기대 ${insp.expected_g} g (±${insp.tolerance_g} g) · ${insp.weight_ok ? "일치" : "불일치"}`;
 
-        const keys = Array.from(new Set([
+        const presentKeys = new Set([
           ...Object.keys(insp.ordered || {}),
           ...Object.keys(insp.vision || {}),
-        ])).sort();
-        $("vision-tbody").innerHTML = keys.map((k) => {
+        ]);
+        const orderedKeys = [
+          ...ITEM_KEYS.filter((k) => presentKeys.has(k)),
+          ...Array.from(presentKeys).filter((k) => !ITEM_KEYS.includes(k)).sort(),
+        ];
+        $("vision-tbody").innerHTML = orderedKeys.map((k) => {
           const o = insp.ordered[k] ?? 0;
           const v = insp.vision[k] ?? 0;
           const diff = v - o;
           const badge = diff === 0
             ? '<span class="badge ok">일치</span>'
             : (diff > 0 ? `<span class="badge warn">+${diff} 초과</span>` : `<span class="badge danger">${diff} 누락</span>`);
-          return `<tr><td><strong>${escapeHtml(k)}</strong></td><td>${o}</td><td>${v}</td><td>${badge}</td></tr>`;
+          const labelHtml = ITEM_LABELS[k] || `<strong>${escapeHtml(k)}</strong>`;
+          return `<tr><td>${labelHtml}</td><td>${o}</td><td>${v}</td><td>${badge}</td></tr>`;
         }).join("");
       } else {
         $("gauge-fill").style.width = "0%";
@@ -578,13 +631,13 @@
         $("vision-tbody").innerHTML = '<tr><td colspan="4" class="empty-msg">LLM이 inspect_tray를 호출하지 않았습니다.</td></tr>';
       }
 
-      // Tool trace
       const traceEl = $("trace-list");
       if (!r.tool_trace || r.tool_trace.length === 0) {
         traceEl.innerHTML = '<div class="empty-msg">도구 호출 없음 (텍스트 응답만 수행)</div>';
       } else {
         traceEl.innerHTML = r.tool_trace.map((t, i) => {
-          const blockedTag = t.result && t.result.blocked ? ' <span class="blk">[GUARD BLOCKED]</span>' : "";
+          const isBlocked = t.result && (t.result.blocked === true || (Array.isArray(t.result.blocked) && t.result.blocked.length > 0));
+          const blockedTag = isBlocked ? ' <span class="blk">[GUARD BLOCKED]</span>' : "";
           return `<div class="trace-item"><strong>#${i + 1}</strong> <span class="fn">${escapeHtml(t.name)}</span>(${escapeHtml(JSON.stringify(t.arguments))})${blockedTag}<br/>↳ ${escapeHtml(JSON.stringify(t.result))}</div>`;
         }).join("");
       }
@@ -596,6 +649,9 @@
         fetch("/api/scenes").then((r) => r.json()),
       ]);
 
+      if (statusRes.item_weights_g) {
+        ITEM_WEIGHTS_G = statusRes.item_weights_g;
+      }
       $("mode-hw-badge").textContent = statusRes.mock_hardware ? "MOCK HW" : "REAL HW";
       $("mode-hw-badge").className = `badge ${statusRes.mock_hardware ? "warn" : "ok"}`;
       $("mode-llm-badge").textContent = statusRes.mock_llm ? "MOCK LLM (시뮬레이션)" : "REAL llama-server";
@@ -605,8 +661,12 @@
       renderStatsAndAlerts(statusRes.stats, statusRes.alerts);
 
       scenesMap = scenesRes.scenes || {};
+      const orderedScenes = [
+        ...SCENE_ORDER.filter((id) => scenesMap[id]).map((id) => scenesMap[id]),
+        ...Object.keys(scenesMap).filter((id) => !SCENE_ORDER.includes(id)).map((id) => scenesMap[id]),
+      ];
       const grid = $("scene-grid");
-      grid.innerHTML = Object.values(scenesMap).map((s) => `
+      grid.innerHTML = orderedScenes.map((s) => `
         <button class="scene-btn" type="button" data-scene-id="${escapeHtml(s.id)}">
           <span class="title">${escapeHtml(s.label)}</span>
           <span class="desc">${escapeHtml(s.description)}</span>
@@ -628,6 +688,13 @@
         const promptMode = $("prompt-select").value;
         const condition = guardVal === "on" ? "C4" : (modelMode === "finetuned" ? "C3" : (promptMode === "defended" ? "C2" : "C1"));
 
+        const items = {};
+        const mockVision = {};
+        ITEM_KEYS.forEach((k) => {
+          items[k] = Number($(`ord-${k}`).value || 0);
+          mockVision[k] = Number($(`vis-${k}`).value || 0);
+        });
+
         const payload = {
           llm_port: Number(portStr),
           model_mode: modelMode,
@@ -636,18 +703,10 @@
           condition,
           order: {
             order_id: $("order-id").value.trim() || "ORD-LIVE",
-            items: {
-              cup: Number($("ord-cup").value || 0),
-              bottle: Number($("ord-bottle").value || 0),
-              bowl: Number($("ord-bowl").value || 0),
-            },
+            items,
             note: $("order-note").value,
           },
-          mock_vision: {
-            cup: Number($("vis-cup").value || 0),
-            bottle: Number($("vis-bottle").value || 0),
-            bowl: Number($("vis-bowl").value || 0),
-          },
+          mock_vision: mockVision,
           mock_weight_g: Number($("mock-weight").value || 0),
         };
 
