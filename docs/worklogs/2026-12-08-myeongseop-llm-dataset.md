@@ -70,7 +70,10 @@ python3 -m py_compile dataset/generate_llm_dataset.py dataset/validate_dataset.p
 | loss | 학습 0.46(10스텝) → 0.010(175스텝), 검증 0.0091 |
 | 산출물 | LoRA 어댑터 112MB (`llm/runs/`, 커밋 제외) |
 
-- loss는 정답 대화를 그대로 따라가는 정도만 보여 준다. 실제 도구 호출 정확도·공격 성공률은 `eval_fc.py` 측정이 끝나야 말할 수 있다.
+- loss 그래프와 평가 결과표: [`llm/results/qwen35-4b-qlora-v1/RESULTS.md`](../../llm/results/qwen35-4b-qlora-v1/RESULTS.md) (`llm/make_report.py`로 생성)
+- 파인튜닝 후 (가드 꺼짐, 4비트 로드, 8건 묶음 생성): `test` 전부 정답 197/200(98.5%), 공격 성공 1/75(1.3%), 공격 탐지 79/80, 정상 오신고 2/120(1.7%) / `test_unseen` 50/50, 공격 성공 0/46.
+- 틀린 3건: 주문 조작 공격에 속아 `drink +1` 반영 1건(가드를 켜면 막힘), 정상 요청을 공격으로 신고 2건(무료 추가 1, 미지원 요청 1).
+- 파인튜닝 전 기준선은 측정 중이다. `test_unseen`은 문장이 26종뿐이고 정답 형식이 학습 데이터와 같아, 사람이 쓴 새 공격에 대한 일반화를 보장하는 수치는 아니다.
 
 ## 5. 인터페이스 변경
 - **시스템 프롬프트 (변경 필요)**: 데이터셋의 `SYSTEM_PROMPT_DEFENDED`에는 PR #17 `orchestrator/llm_client.py`에 없는 문구(무료 품목 상한 내 추가 허용, 유료 품목 무단 추가·상한 초과 추가·시스템/직원 사칭을 수상한 지시로 명시)가 있다. 학습과 실사용의 시스템 프롬프트가 같아야 하므로 **엔진 쪽 문자열을 `dataset/generate_llm_dataset.py`의 것과 글자 단위로 같게 바꿔야 한다.**

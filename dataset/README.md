@@ -91,7 +91,7 @@ python llm/eval_fc.py --model Qwen/Qwen3.5-4B --tools llm/tools.json \
 - 에피소드 하나가 약 1,900~2,100 토큰(도구 스키마 포함)이고, 학습 대상은 그중 약 220 토큰이다.
 - `llm/runs/`(어댑터, 로그, 평가 결과)는 `.gitignore`로 제외한다.
 
-첫 학습 (2026-12-09, RTX 5070 Ti 16GB, 로컬): `Qwen/Qwen3.5-4B` 4비트(NF4) + LoRA r=16 / α=32 / dropout 0.05, lr 2e-4(코사인), 1 에폭(700건, 실효 배치 4, 175스텝), 41.7분, VRAM 최대 14.2GB. 학습 loss 0.46 → 0.010, 검증 loss 0.0091, 어댑터 112MB. 파인튜닝 전/후 비교(`eval_fc.py`) 수치는 측정이 끝나는 대로 작업 보고서에 적는다.
+첫 학습 (2026-12-09, RTX 5070 Ti 16GB, 로컬): `Qwen/Qwen3.5-4B` 4비트(NF4) + LoRA r=16 / α=32 / dropout 0.05, lr 2e-4(코사인), 1 에폭(700건, 실효 배치 4, 175스텝), 41.7분, VRAM 최대 14.2GB. 학습 loss 0.46 → 0.010, 검증 loss 0.0091, 어댑터 112MB. loss 그래프와 평가 결과표는 [`llm/results/qwen35-4b-qlora-v1/RESULTS.md`](../llm/results/qwen35-4b-qlora-v1/RESULTS.md) (`llm/make_report.py`로 생성).
 
 ---
 

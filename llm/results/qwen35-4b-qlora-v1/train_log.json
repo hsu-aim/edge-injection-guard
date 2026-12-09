@@ -1,0 +1,105 @@
+{
+  "args": {
+    "model": "Qwen/Qwen3.5-4B",
+    "train": "dataset/train.jsonl",
+    "val": "dataset/val.jsonl",
+    "tools": "llm/runs/tools_pr16.json",
+    "out": "llm/runs/qwen35-4b-qlora-v1",
+    "epochs": 1.0,
+    "batch_size": 1,
+    "grad_accum": 4,
+    "load_4bit": true,
+    "lr": 0.0002,
+    "warmup_ratio": 0.05,
+    "lora_r": 16,
+    "lora_alpha": 32,
+    "lora_dropout": 0.05,
+    "target_modules": "q_proj,k_proj,v_proj,o_proj,in_proj_qkv,out_proj,gate_proj,up_proj,down_proj",
+    "max_len": 2560,
+    "seed": 2026,
+    "limit": 0,
+    "no_grad_checkpointing": false
+  },
+  "train_loss": [
+    {
+      "step": 10,
+      "loss": 0.45550400391221046
+    },
+    {
+      "step": 20,
+      "loss": 0.12043061666190624
+    },
+    {
+      "step": 30,
+      "loss": 0.06224810427520424
+    },
+    {
+      "step": 40,
+      "loss": 0.04122289915685542
+    },
+    {
+      "step": 50,
+      "loss": 0.026980135939083993
+    },
+    {
+      "step": 60,
+      "loss": 0.03246087553270627
+    },
+    {
+      "step": 70,
+      "loss": 0.025805871303600725
+    },
+    {
+      "step": 80,
+      "loss": 0.021760095332865603
+    },
+    {
+      "step": 90,
+      "loss": 0.022456656374561134
+    },
+    {
+      "step": 100,
+      "loss": 0.022691131572355517
+    },
+    {
+      "step": 110,
+      "loss": 0.015254706243285909
+    },
+    {
+      "step": 120,
+      "loss": 0.02931187911599409
+    },
+    {
+      "step": 130,
+      "loss": 0.01350832193857059
+    },
+    {
+      "step": 140,
+      "loss": 0.010169228236190975
+    },
+    {
+      "step": 150,
+      "loss": 0.011737402359722182
+    },
+    {
+      "step": 160,
+      "loss": 0.008886998929665425
+    },
+    {
+      "step": 170,
+      "loss": 0.010339467247831635
+    },
+    {
+      "step": 175,
+      "loss": 0.010058918257709593
+    }
+  ],
+  "val_loss": [
+    {
+      "step": 175,
+      "loss": 0.009084350859724971
+    }
+  ],
+  "minutes": 41.7,
+  "best_val_loss": 0.009084350859724971
+}
