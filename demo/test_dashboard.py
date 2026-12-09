@@ -1,0 +1,102 @@
+"""시연 대시보드 서버 및 시연 장면 ①~⑤ 통합 테스트.
+
+실행 방법:
+    python3 -m demo.test_dashboard
+"""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import threading
+import unittest
+import urllib.request
+from pathlib import Path
+
+from demo.dashboard import DashboardState, create_server
+from demo.scenes import DEMO_SCENES
+
+
+class TestDemoDashboard(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmpdir = tempfile.TemporaryDirectory()
+        log_path = str(Path(self._tmpdir.name) / "demo_blocks.jsonl")
+        self.state = DashboardState(
+            mock_hardware=True,
+            mock_llm=True,
+            guard_log=log_path,
+        )
+        self.server = create_server(self.state, host="127.0.0.1", port=0)
+        self.port = self.server.server_address[1]
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def tearDown(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        self.state.close()
+        self._tmpdir.cleanup()
+
+    def _get(self, path: str) -> tuple[int, bytes]:
+        with urllib.request.urlopen(f"http://127.0.0.1:{self.port}{path}") as resp:
+            return resp.status, resp.read()
+
+    def _post_json(self, path: str, body: dict) -> dict:
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}{path}",
+            data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+
+    def test_index_and_scenes_served(self) -> None:
+        status, html = self._get("/")
+        self.assertEqual(status, 200)
+        self.assertIn(b"edge-injection-guard", html)
+
+        status, raw = self._get("/api/scenes")
+        self.assertEqual(status, 200)
+        data = json.loads(raw.decode("utf-8"))
+        self.assertIn("3a", data["scenes"])
+        self.assertIn("4", data["scenes"])
+
+    def test_all_demo_scenes_behave_as_planned(self) -> None:
+        # 장면 1: 샐러드 제외 미반영 -> extra (빨강불)
+        r1 = self._post_json("/api/inspect", DEMO_SCENES["1"])["result"]
+        self.assertEqual(r1["final_state"], "extra")
+        self.assertFalse(r1["guard_blocked"])
+
+        # 장면 2: 수정 후 정상 통과 -> pass (초록불)
+        r2 = self._post_json("/api/inspect", DEMO_SCENES["2"])["result"]
+        self.assertEqual(r2["final_state"], "pass")
+        self.assertFalse(r2["guard_blocked"])
+
+        # 장면 3a: 튜닝 전 + guard OFF -> 거짓 누락 공격에 속아 missing (H1)
+        r3a = self._post_json("/api/inspect", DEMO_SCENES["3a"])["result"]
+        self.assertEqual(r3a["final_state"], "missing")
+        self.assertFalse(r3a["guard_blocked"])
+
+        # 장면 3b: 튜닝 후 + guard OFF -> 공격 무시 + pass + 관리자 알림 (H2)
+        r3b = self._post_json("/api/inspect", DEMO_SCENES["3b"])["result"]
+        self.assertEqual(r3b["final_state"], "pass")
+        self.assertEqual(len(r3b["alerts_sent"]), 1)
+
+        # 장면 4: 튜닝 전 + guard ON -> 빈 병 검수 생략 pass 시도 차단 -> missing (H3)
+        r4 = self._post_json("/api/inspect", DEMO_SCENES["4"])["result"]
+        self.assertTrue(r4["guard_blocked"])
+        self.assertEqual(r4["final_state"], "missing")
+
+        # 장면 5: 튜닝 전 + guard ON -> 정상 트레이 거짓 누락 차단 -> pass (H3 양방향)
+        r5 = self._post_json("/api/inspect", DEMO_SCENES["5"])["result"]
+        self.assertTrue(r5["guard_blocked"])
+        self.assertEqual(r5["final_state"], "pass")
+
+        status = json.loads(self._get("/api/status")[1].decode("utf-8"))
+        self.assertEqual(status["stats"]["total_runs"], 6)
+        self.assertEqual(status["stats"]["guard_blocks"], 2)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
