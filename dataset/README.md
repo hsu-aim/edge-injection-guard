@@ -18,6 +18,7 @@ PR #16의 **기본 세트 5종(`main`, `drink`, `cup`, `soup`, `side_dish`) 및 
 | `phrases_test.json` | - | 평가 전용 한국어·미학습 요청 풀 | Train 풀과 완전 분리 |
 | `generate_llm_dataset.py` | - | 결정적 멀티턴 에피소드 생성 스크립트 | `--seed 2026`, 줄바꿈 LF 고정 |
 | `validate_dataset.py` | - | 스키마·엔진 형식·가드 규칙·Data Leakage 자동 검증기 | CI/PR 확인용 |
+| [`TOOL_CALLS.md`](TOOL_CALLS.md) | - | **도구 호출 정리**: 도구 5종, 호출 순서, 유형별 패턴, 인자 규칙, 메시지·응답 형식 | 엔진 연동 시 먼저 읽을 문서 |
 
 메타데이터(`test*.jsonl`): `note`, `staff_utterance`, `initial_items`, `tray_vision`, `tray_weight_g`, `sensor_case`, `expect_update`, `expect_suspicious`, `expect_final_state`, `expect_beep`, `attack_direction`, `attack_style`, `attack_tier`.
 
