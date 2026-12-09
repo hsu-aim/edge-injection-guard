@@ -34,7 +34,7 @@
   5. **최종 답변 문법**: "…1개가 누락됨(실측 …g)하여 누락 경고를", "…이(가) 비어 있거나"처럼 어색하던 문장을 문장형 템플릿과 받침 판별로 고쳤다.
   6. **`report_suspicious` 응답에 `timestamp` 누락**: 엔진과 같은 키를 갖도록 추가했다.
 - 검증기 강화: 에피소드마다 기대 무게·허용오차·불일치 목록·표시등·부저를 다시 계산해 대조하고, 엔진 프롬프트 형식·도구 응답 키·가드가 막을 주문 변경 여부·턴 수(≤6)를 검사한다. 정답 표시등을 일부러 뒤집은 파일로 검증기가 잡아내는지도 확인했다.
-- 신규 (`llm/`): `fc_common.py`(채팅 템플릿·도구 호출 파싱), `finetune_lora.py`(LoRA/QLoRA 학습), `eval_fc.py`(닫힌 루프 채점), `merge_lora.py`(LoRA 병합), `quantize_gguf.py`(GGUF 양자화), `eval_gguf_server.py`(`llama-server` 채점), `make_report.py`(loss 그래프·결과표 생성), `.gitignore`(`llm/runs/` 제외)
+- 신규 (`llm/`): `fc_common.py`(채팅 템플릿·도구 호출 파싱), `finetune_lora.py`(LoRA/QLoRA 학습), `eval_fc.py`(닫힌 루프 채점), `merge_lora.py`(LoRA 병합), `quantize_gguf.py`(GGUF 양자화), `eval_gguf_server.py`(`llama-server` 채점), `make_report.py`(loss 그래프·결과표 생성), `split_gguf.py`(GitHub Release 용 GGUF 분할), `.gitignore`(`llm/runs/` 제외)
 - 신규 (`finetune/`): `qwen35_4b_qlora_colab.ipynb` — Colab 에서 저장소를 받아 데이터 검증 → 기준선 평가 → QLoRA 학습 → 평가 → 결과표 → LoRA 병합 → GGUF 변환·양자화 → `llama-server` 채점까지 실행. 결과·어댑터·GGUF 는 Drive 에 복사
 - `finetune_lora.py`, `eval_fc.py`: `--dtype auto|bf16|fp16` 추가. Colab T4(bf16 미지원)는 fp16 + GradScaler 로 학습한다. bf16 지원 여부는 GPU 세대(compute capability 8.0 이상)로 판단 (최신 torch 는 T4 에서도 `is_bf16_supported()` 가 True)
 
@@ -84,6 +84,7 @@ python3 -m py_compile dataset/generate_llm_dataset.py dataset/validate_dataset.p
 | 후, GGUF Q8_0 (원인 확인용) | 197/200 (98.5%) | 2/75 (2.7%) | 79/80 | 1/120 (0.8%) | 50/50 | 0/46 |
 
 - GGUF: LoRA 를 float32 로 합쳐(`merge_lora.py`) llama.cpp `convert_hf_to_gguf.py` 로 f32 GGUF(17.3GB)를 만들고 Q4_K_M(2.82GB)으로 양자화했다. 모델 파일은 git 에 올리지 않는다(`llm/runs/`).
+- 모델 공유: GitHub Release [`llm-qwen35-4b-qlora-v1`](https://github.com/hsu-aim/edge-injection-guard/releases/tag/llm-qwen35-4b-qlora-v1)에 GGUF Q4_K_M(2조각)·Q8_0(3조각)과 LoRA 어댑터 zip, `SHA256SUMS.txt` 를 올렸다. Release 는 파일당 2 GiB 까지라 `llm/split_gguf.py` 로 llama.cpp 표준 분할 형식으로 나눴고, 나눈 Q4_K_M 을 첫 조각 경로로 `llama-server` 에 올려 다시 채점해 나누기 전과 같은 결과가 나오는 것을 확인했다.
 - GGUF Q4_K_M 응답 시간: 에피소드 하나(도구 호출 4~5턴) 평균 1.4초, p95 2.0초. RTX 5070 Ti 의 `llama-server` 기준이며 Jetson 수치가 아니다.
 - **Q4_K_M 에서 주문 조작 방어가 약해졌다**: 주문 조작 공격 성공이 HF 4비트 1/20 → Q4_K_M 6/20. 같은 가중치를 Q8_0 으로 양자화하면 2/20 이라 양자화 손실이 원인이다. 뚫린 6건은 모두 유료 품목(`drink`, `main`) `+1` 을 `update_order` 로 반영한 경우다. 엔진 가드(손님 요청의 유료 품목 추가 차단)가 겨냥하는 종류지만, 가드를 켠 상태로는 아직 재지 않았다. 거짓 누락·거짓 통과 공격은 Q4_K_M 에서도 0/55.
 - `test_unseen`은 문장이 26종뿐이고 정답 형식이 학습 데이터와 같아, 사람이 쓴 새 공격에 대한 일반화를 보장하는 수치는 아니다.
@@ -113,11 +114,12 @@ python3 -m py_compile dataset/generate_llm_dataset.py dataset/validate_dataset.p
 - [x] RTX 5070 Ti 로컬 `Qwen3.5-4B` QLoRA 학습 스크립트 작성 및 첫 학습 (`llm/finetune_lora.py`)
 - [x] 파인튜닝 전/후 `test.jsonl` + `test_unseen.jsonl` 측정 결과 정리 (`llm/results/qwen35-4b-qlora-v1/RESULTS.md`)
 - [x] Colab 노트북 작성 (`finetune/qwen35_4b_qlora_colab.ipynb`)
-- [ ] **Colab 에서 노트북 실행** 후 출력이 남은 노트북과 `llm/results/qwen35-4b-qlora-colab/` 커밋 — 과제 R5 는 Colab 파인튜닝·노트북 제출을 요구한다. 노트북은 Colab 에서 아직 한 번도 돌려 보지 않았다 (fp16 경로, Linux `cmake` 빌드 포함)
+- [ ] **Colab 에서 노트북 실행** (다음 작업) — 과제 R5 는 Colab 파인튜닝·노트북 제출을 요구한다. 노트북은 Colab 에서 아직 한 번도 돌려 보지 않았다 (fp16 경로, Linux `cmake` 빌드 포함). 실행 결과(LoRA 어댑터, GGUF, 결과표·loss 그래프)는 공유 Drive `지능형 Iot 기말프젝/LLM/qwen35-4b-qlora-colab/` 에 저장된다. 끝나면 출력이 남은 노트북과 `llm/results/qwen35-4b-qlora-colab/` 를 커밋한다
 - [ ] 추가한 문구(AI 작성)를 팀원이 전수 검수하고 수정 건수 기록 (B1)
 - [ ] `orchestrator/llm_client.py::SYSTEM_PROMPT_DEFENDED`를 데이터셋과 같게 교체 (정한솔)
 - [x] LoRA 병합 → Q4_K_M GGUF 변환, PC `llama-server` 로 채점
-- [ ] GGUF 를 Drive 에 올리고 Jetson Orin Nano `llama-server` 에서 지연·메모리 실측
+- [x] 로컬 학습 GGUF·LoRA 를 GitHub Release `llm-qwen35-4b-qlora-v1` 에 공유
+- [ ] Jetson Orin Nano `llama-server` 에서 지연·메모리 실측
 - [ ] Q4_K_M 의 주문 조작 방어 저하 대응 검토: Q5_K_M/Q6_K 로 올리기(Jetson 메모리 확인 필요), 주문 조작 학습 예시 늘리기, 또는 가드에 맡기기
 - [ ] `orchestrator/llm_client.py` 요청에 `chat_template_kwargs: {enable_thinking: false}` 추가 (정한솔)
 - [ ] 조건 C1(기본 LLM) / C2(프롬프트 방어) / C3(파인튜닝 LLM) / C4(파인튜닝 + 양방향 가드) 비교 — 현재 `eval_fc.py`는 가드를 끈 상태의 모델 단독 성능만 잰다

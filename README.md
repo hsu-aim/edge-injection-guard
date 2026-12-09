@@ -120,7 +120,8 @@ edge-injection-guard/
 - **노트북**: [`finetune/qwen35_4b_qlora_colab.ipynb`](finetune/qwen35_4b_qlora_colab.ipynb) [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hsu-aim/edge-injection-guard/blob/main/finetune/qwen35_4b_qlora_colab.ipynb)
 - **실행 순서**: 위에서부터 실행 → 데이터 검증 → 파인튜닝 전 평가 → QLoRA 학습(`Qwen/Qwen3.5-4B`, 4비트 + LoRA r=16) → 파인튜닝 후 평가 → 결과표·loss 그래프 → LoRA 병합 → GGUF 변환·Q4_K_M 양자화 → `llama-server` 채점. 런타임은 L4/A100 권장 (T4는 fp16)
 - **데이터셋 위치·형식**: `dataset/*.jsonl` (OpenAI 메시지 형식 + `tool_calls`), 설명은 [`dataset/README.md`](dataset/README.md), 도구 호출 정리는 [`dataset/TOOL_CALLS.md`](dataset/TOOL_CALLS.md)
-- **GGUF 받기·Jetson 전송**: 노트북이 팀 Drive `지능형 Iot 기말프젝/LLM/<RUN_NAME>/gguf/`에 저장 → PC로 받아 `scp`로 Jetson `~/models/`에 복사 → `llama-server -m <파일> --port 8081 -c 4096 -ngl 99 --jinja --reasoning-budget 0` (요청에 `"chat_template_kwargs": {"enable_thinking": false}` 필요)
+- **GGUF·LoRA 받기**: 로컬 첫 학습 결과물은 GitHub Release [`llm-qwen35-4b-qlora-v1`](https://github.com/hsu-aim/edge-injection-guard/releases/tag/llm-qwen35-4b-qlora-v1)에 있다. GGUF 는 Release 파일 한도(2 GiB) 때문에 llama.cpp 표준 분할 형식(`-00001-of-0000N.gguf`)으로 나눠 올렸고, 조각을 모두 같은 폴더에 받은 뒤 **첫 조각 경로만** `-m` 에 넘기면 된다(합칠 필요 없음). Colab 노트북 실행 결과(어댑터·GGUF·결과표)는 팀 Drive `지능형 Iot 기말프젝/LLM/<RUN_NAME>/`에 저장된다.
+- **Jetson 전송·실행**: PC로 받은 GGUF 조각을 `scp`로 Jetson `~/models/`에 복사 → `llama-server -m ~/models/edge-guard-qwen35-4b-Q4_K_M-00001-of-00002.gguf --port 8081 -c 4096 -ngl 99 --jinja --reasoning-budget 0` (요청에 `"chat_template_kwargs": {"enable_thinking": false}` 필요)
 - **결과**: [`llm/results/qwen35-4b-qlora-v1/RESULTS.md`](llm/results/qwen35-4b-qlora-v1/RESULTS.md) (로컬 RTX 5070 Ti 첫 학습)
 - **기본 모델**: [`Qwen/Qwen3.5-4B`](https://huggingface.co/Qwen/Qwen3.5-4B)
 

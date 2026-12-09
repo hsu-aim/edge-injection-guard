@@ -74,6 +74,7 @@ python3 dataset/validate_dataset.py
 | `llm/eval_gguf_server.py` | `llama-server` 에 올린 GGUF 를 엔진과 같은 OpenAI 호환 API 로 채점 (배포 경로 그대로) |
 | `finetune/qwen35_4b_qlora_colab.ipynb` | Colab 노트북: 위 스크립트를 순서대로 불러 검증 → 평가 → 학습 → 평가 → GGUF 변환·채점 (과제 R5 제출용) |
 | `llm/make_report.py` | 학습 로그·평가 요약으로 `llm/results/<실행 이름>/` 의 loss 그래프와 결과표 생성 |
+| `llm/split_gguf.py` | GGUF 를 llama.cpp 표준 분할 형식(`-00001-of-0000N.gguf`)으로 나눔. GitHub Release 파일 한도(2 GiB) 대응 |
 
 ```bash
 # 파인튜닝 전 기준선
@@ -106,7 +107,7 @@ python llm/make_report.py --run llm/runs/qwen35-4b-qlora-v1 --eval llm/runs/eval
 - JSONL의 `tool_calls[].function.arguments`는 OpenAI/llama.cpp 형식대로 **JSON 문자열**이다. Qwen3.5 채팅 템플릿은 dict를 요구하므로 `fc_common.to_template_messages()`가 템플릿 적용 직전에 바꿔 준다.
 - Qwen3.5는 32개 층 중 일부만 일반 어텐션(`q/k/v/o_proj`)이고 나머지는 선형 어텐션(`in_proj_qkv`, `out_proj`)이라, LoRA 대상에 이 둘을 추가했다.
 - 에피소드 하나가 약 1,900~2,100 토큰(도구 스키마 포함)이고, 학습 대상은 그중 약 220 토큰이다.
-- `llm/runs/`(어댑터, 병합 모델, GGUF, 로그, 평가 원본)는 `.gitignore`로 제외한다. 모델 파일은 git 에 올리지 않고 Drive 로 공유한다.
+- `llm/runs/`(어댑터, 병합 모델, GGUF, 로그, 평가 원본)는 `.gitignore`로 제외한다. 모델 파일은 git 에 올리지 않고 GitHub Release(로컬 학습본: [`llm-qwen35-4b-qlora-v1`](https://github.com/hsu-aim/edge-injection-guard/releases/tag/llm-qwen35-4b-qlora-v1))와 팀 Drive(Colab 실행본: `지능형 Iot 기말프젝/LLM/<RUN_NAME>/`)로 공유한다.
 - LoRA 병합은 float32 로 한다. 기본 가중치가 bf16 이라 그대로 더하면 값의 약 17%에서 LoRA 변화량이 반올림으로 사라진다(`merge_stats.json`).
 
 첫 학습 (2026-12-09, RTX 5070 Ti 16GB, 로컬): `Qwen/Qwen3.5-4B` 4비트(NF4) + LoRA r=16 / α=32 / dropout 0.05, lr 2e-4(코사인), 1 에폭(700건, 실효 배치 4, 175스텝), 41.7분, VRAM 최대 14.2GB. 학습 loss 0.46 → 0.010, 검증 loss 0.0091, 어댑터 112MB. 전/후 비교(가드 꺼짐): `test` 전부 정답 52.0% → 98.5%, 공격 성공 14.7% → 1.3% (HF 4비트). 배포 형식인 GGUF Q4_K_M 으로는 36.0% → 96.0%, 공격 성공 16.0% → 8.0% 로, 양자화 때문에 주문 조작 방어가 약해진다(Q8_0 은 98.5% / 2.7%). loss 그래프와 전체 결과표는 [`llm/results/qwen35-4b-qlora-v1/RESULTS.md`](../llm/results/qwen35-4b-qlora-v1/RESULTS.md).
