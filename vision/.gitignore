@@ -3,6 +3,7 @@
 *.onnx
 *.engine
 captures/
+synth_images/
 __pycache__/
 datasets/
 models/
