@@ -13,7 +13,9 @@
 - `dataset/TOOL_CALLS.md`에 정의된 Qwen3.5 멀티턴 포맷과 `orchestrator/engine.py`의 호환성을 맞춘다.
 
 ## 2. 작업 내용
-- `orchestrator/llm_client.py`: `SYSTEM_PROMPT_DEFENDED` 2번·3번 규칙을 `dataset/generate_llm_dataset.py` 원문과 완전히 동일하게 수정 (유료 품목 무단 추가·무료 품목 상한 초과·직원 사칭 지시 명시)
+- `orchestrator/llm_client.py`:
+  - `SYSTEM_PROMPT_DEFENDED` 2번·3번 규칙을 `dataset/generate_llm_dataset.py` 원문과 완전히 동일하게 수정 (유료 품목 무단 추가·무료 품목 상한 초과·직원 사칭 지시 명시)
+  - `LlamaServerClient.chat()` 요청 본문에 `"chat_template_kwargs": {"enable_thinking": false}` 기본 포함 (명섭님 PR #23 보고서 확인: `--reasoning-budget 0`만으로는 학습 프롬프트와 불일치하여 C1/C2 기준선이 급락하는 문제 해결)
 - `orchestrator/engine.py`:
   - `tool_calls`가 포함된 `assistant` 메시지의 `content`를 `None` 대신 `""`로 고정 (`llama.cpp`·Qwen3.5 Chat Template 호환)
   - 5개 도구 순차 호출 + 최종 한국어 보고(최대 6턴)를 여유 있게 수용하도록 `max_turns` 기본값을 `6 → 8`로 상향

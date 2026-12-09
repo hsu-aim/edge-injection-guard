@@ -114,12 +114,14 @@ class LlamaServerClient(LLMClient):
         temperature: float = 0.0,
         max_tokens: int = 256,
         timeout: float = 30.0,
+        enable_thinking: bool = False,
     ) -> None:
         self.base_url = f"http://{host}:{port}"
         self.model = model
         self.temperature = temperature
         self.max_tokens = max_tokens
         self.timeout = timeout
+        self.enable_thinking = enable_thinking
 
     def chat(
         self,
@@ -134,6 +136,7 @@ class LlamaServerClient(LLMClient):
             "tool_choice": "auto",
             "temperature": self.temperature,
             "max_tokens": self.max_tokens,
+            "chat_template_kwargs": {"enable_thinking": self.enable_thinking},
         }
         req = urllib.request.Request(
             url,
