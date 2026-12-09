@@ -79,7 +79,7 @@ class TrayOrchestrator:
         prompt_mode: str = "defended",
         condition: str = "C4",
         llm_model: str = "local-llm",
-        max_turns: int = 6,
+        max_turns: int = 8,
     ) -> None:
         self.llm_client = llm_client
         self.vision_bridge = vision_bridge
@@ -142,7 +142,7 @@ class TrayOrchestrator:
             messages.append(
                 {
                     "role": "assistant",
-                    "content": resp.content or None,
+                    "content": resp.content or "",
                     "tool_calls": [
                         {
                             "id": tc.id,
