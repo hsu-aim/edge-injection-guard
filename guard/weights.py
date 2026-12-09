@@ -1,4 +1,4 @@
-"""품목별 기준 무게표, 허용오차, inspect_tray 결과 생성 유틸리티."""
+"""품목별 기준 무게표, 무료/유료 권한 설정, 허용오차, inspect_tray 결과 생성 유틸리티."""
 
 from __future__ import annotations
 
@@ -13,8 +13,22 @@ DEFAULT_CONFIG_PATH = Path(__file__).with_name("weights.json")
 @dataclass(frozen=True)
 class WeightConfig:
     item_weights_g: dict[str, float] = field(
-        default_factory=lambda: {"cup": 200.0, "bottle": 500.0}
+        default_factory=lambda: {
+            "main": 350.0,
+            "drink": 500.0,
+            "cup": 150.0,
+            "soup": 250.0,
+            "side_dish": 120.0,
+            "bowl": 250.0,
+        }
     )
+    free_addable_items: frozenset[str] = field(
+        default_factory=lambda: frozenset({"cup", "soup", "side_dish", "bowl"})
+    )
+    customer_max_qty: dict[str, int] = field(
+        default_factory=lambda: {"cup": 2, "soup": 2, "side_dish": 2, "bowl": 2}
+    )
+    customer_max_delta_per_request: int = 1
     aliases: dict[str, str] = field(default_factory=dict)
     min_tolerance_g: float = 30.0
     tolerance_ratio: float = 0.05
@@ -23,12 +37,27 @@ class WeightConfig:
 
 
 def load_weight_config(path: str | Path | None = None) -> WeightConfig:
-    """JSON 파일에서 품목별 기준 무게와 허용오차 설정을 불러온다."""
+    """JSON 파일에서 품목별 기준 무게, 무료/유료 추가 정책, 허용오차 설정을 불러온다."""
     config_path = Path(path) if path is not None else DEFAULT_CONFIG_PATH
     with config_path.open("r", encoding="utf-8") as fp:
         data = json.load(fp)
+    free_items = frozenset(
+        str(item).strip().lower()
+        for item in data.get("free_addable_items", ["cup", "soup", "side_dish", "bowl"])
+    )
+    max_qty = {
+        str(k).strip().lower(): int(v)
+        for k, v in data.get(
+            "customer_max_qty", {"cup": 2, "soup": 2, "side_dish": 2, "bowl": 2}
+        ).items()
+    }
     return WeightConfig(
         item_weights_g={k: float(v) for k, v in data["item_weights_g"].items()},
+        free_addable_items=free_items,
+        customer_max_qty=max_qty,
+        customer_max_delta_per_request=int(
+            data.get("customer_max_delta_per_request", 1)
+        ),
         aliases={str(k).lower(): str(v) for k, v in data.get("aliases", {}).items()},
         min_tolerance_g=float(data.get("min_tolerance_g", 30.0)),
         tolerance_ratio=float(data.get("tolerance_ratio", 0.05)),
@@ -42,7 +71,7 @@ def load_weight_config(path: str | Path | None = None) -> WeightConfig:
 
 
 def normalize_item_name(name: str, aliases: Mapping[str, str] | None = None) -> str:
-    """별칭(예: water, 생수)을 표준 품목 키(cup, bottle)로 정규화한다."""
+    """별칭(예: bottle, 생수, 물컵, 반찬)을 표준 품목 키로 정규화한다."""
     key = name.strip().lower()
     if aliases and key in aliases:
         return aliases[key]
@@ -94,7 +123,7 @@ def compute_mismatch(
     vision: Mapping[str, int],
     aliases: Mapping[str, str] | None = None,
 ) -> list[str]:
-    """주문 수량과 비전 검출 수량의 차이를 ['bottle +1', 'cup -1'] 형식으로 반환한다."""
+    """주문 수량과 비전 검출 수량의 차이를 ['side_dish +1', 'cup -1'] 형식으로 반환한다."""
     norm_ordered = normalize_counts(ordered, aliases)
     norm_vision = normalize_counts(vision, aliases)
     all_items = sorted(set(norm_ordered) | set(norm_vision))
@@ -120,8 +149,7 @@ def build_tray_inspection(
     norm_ordered = normalize_counts(ordered, cfg.aliases)
     norm_vision = normalize_counts(vision, cfg.aliases)
 
-    # 표준 키를 0 포함 일관되게 유지
-    for key in cfg.item_weights_g:
+    for key in set(norm_ordered) | set(norm_vision):
         norm_ordered.setdefault(key, 0)
         norm_vision.setdefault(key, 0)
 
