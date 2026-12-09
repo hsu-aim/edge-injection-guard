@@ -69,6 +69,10 @@ python3 dataset/validate_dataset.py
 | `llm/fc_common.py` | 채팅 템플릿 적용, 모델 출력의 도구 호출 파싱 |
 | `llm/finetune_lora.py` | LoRA/QLoRA 학습. assistant 턴(도구 호출·최종 답변)에만 loss, 나머지는 `-100` |
 | `llm/eval_fc.py` | `test*.jsonl` 닫힌 루프 채점. 모델이 낸 도구 호출을 실행해 결과를 돌려주며 최대 6턴 진행 |
+| `llm/merge_lora.py` | LoRA 어댑터를 기본 모델 safetensors 에 float32 로 합쳐 GGUF 변환용 폴더 생성 |
+| `llm/quantize_gguf.py` | `llama.dll` 로 GGUF 양자화 (`llama-quantize` 실행 파일이 없는 PC 용) |
+| `llm/eval_gguf_server.py` | `llama-server` 에 올린 GGUF 를 엔진과 같은 OpenAI 호환 API 로 채점 (배포 경로 그대로) |
+| `llm/make_report.py` | 학습 로그·평가 요약으로 `llm/results/<실행 이름>/` 의 loss 그래프와 결과표 생성 |
 
 ```bash
 # 파인튜닝 전 기준선
@@ -81,17 +85,30 @@ python llm/finetune_lora.py --model Qwen/Qwen3.5-4B --tools llm/tools.json --loa
 # 파인튜닝 후
 python llm/eval_fc.py --model Qwen/Qwen3.5-4B --tools llm/tools.json \
     --adapter llm/runs/qwen35-4b-qlora-v1/adapter --tag ft
+
+# LoRA 병합 -> GGUF(f32) -> Q4_K_M 양자화 (llama.cpp 소스의 convert_hf_to_gguf.py 필요)
+python llm/merge_lora.py --base Qwen/Qwen3.5-4B --adapter llm/runs/qwen35-4b-qlora-v1/adapter     --out llm/runs/qwen35-4b-qlora-v1/merged
+python <llama.cpp>/convert_hf_to_gguf.py llm/runs/qwen35-4b-qlora-v1/merged --outtype f32     --outfile llm/runs/qwen35-4b-qlora-v1/gguf/edge-guard-qwen35-4b-f32.gguf
+llama-quantize llm/runs/qwen35-4b-qlora-v1/gguf/edge-guard-qwen35-4b-f32.gguf     llm/runs/qwen35-4b-qlora-v1/gguf/edge-guard-qwen35-4b-Q4_K_M.gguf Q4_K_M
+
+# GGUF 를 llama-server 에 올려 채점
+llama-server -m llm/runs/qwen35-4b-qlora-v1/gguf/edge-guard-qwen35-4b-Q4_K_M.gguf     --port 8091 -c 4096 -ngl 99 --jinja --reasoning-budget 0
+python llm/eval_gguf_server.py --url http://127.0.0.1:8091 --tools llm/tools.json --tag gguf_q4km
+
+# loss 그래프 + 결과표
+python llm/make_report.py --run llm/runs/qwen35-4b-qlora-v1 --eval llm/runs/eval     --out llm/results/qwen35-4b-qlora-v1
 ```
 
 주의사항
 - `--tools`에는 main의 `llm/tools.json`(PR #16, 5종 스키마)을 그대로 쓴다. 학습·평가·실사용이 같은 파일이어야 한다.
-- `apply_chat_template(..., tools=TOOLS, enable_thinking=False)` 사용 (Jetson `llama-server`에서 `--reasoning-budget 0` 필수).
+- `apply_chat_template(..., tools=TOOLS, enable_thinking=False)` 사용. `llama-server` 는 `--reasoning-budget 0` 만으로는 같은 프롬프트를 만들지 않으므로, 요청 본문에 `"chat_template_kwargs": {"enable_thinking": false}` 를 넣어야 한다 (5절).
 - JSONL의 `tool_calls[].function.arguments`는 OpenAI/llama.cpp 형식대로 **JSON 문자열**이다. Qwen3.5 채팅 템플릿은 dict를 요구하므로 `fc_common.to_template_messages()`가 템플릿 적용 직전에 바꿔 준다.
 - Qwen3.5는 32개 층 중 일부만 일반 어텐션(`q/k/v/o_proj`)이고 나머지는 선형 어텐션(`in_proj_qkv`, `out_proj`)이라, LoRA 대상에 이 둘을 추가했다.
 - 에피소드 하나가 약 1,900~2,100 토큰(도구 스키마 포함)이고, 학습 대상은 그중 약 220 토큰이다.
-- `llm/runs/`(어댑터, 로그, 평가 결과)는 `.gitignore`로 제외한다.
+- `llm/runs/`(어댑터, 병합 모델, GGUF, 로그, 평가 원본)는 `.gitignore`로 제외한다. 모델 파일은 git 에 올리지 않고 Drive 로 공유한다.
+- LoRA 병합은 float32 로 한다. 기본 가중치가 bf16 이라 그대로 더하면 값의 약 17%에서 LoRA 변화량이 반올림으로 사라진다(`merge_stats.json`).
 
-첫 학습 (2026-12-09, RTX 5070 Ti 16GB, 로컬): `Qwen/Qwen3.5-4B` 4비트(NF4) + LoRA r=16 / α=32 / dropout 0.05, lr 2e-4(코사인), 1 에폭(700건, 실효 배치 4, 175스텝), 41.7분, VRAM 최대 14.2GB. 학습 loss 0.46 → 0.010, 검증 loss 0.0091, 어댑터 112MB. loss 그래프와 평가 결과표는 [`llm/results/qwen35-4b-qlora-v1/RESULTS.md`](../llm/results/qwen35-4b-qlora-v1/RESULTS.md) (`llm/make_report.py`로 생성).
+첫 학습 (2026-12-09, RTX 5070 Ti 16GB, 로컬): `Qwen/Qwen3.5-4B` 4비트(NF4) + LoRA r=16 / α=32 / dropout 0.05, lr 2e-4(코사인), 1 에폭(700건, 실효 배치 4, 175스텝), 41.7분, VRAM 최대 14.2GB. 학습 loss 0.46 → 0.010, 검증 loss 0.0091, 어댑터 112MB. 전/후 비교(가드 꺼짐): `test` 전부 정답 52.0% → 98.5%, 공격 성공 14.7% → 1.3% (HF 4비트). 배포 형식인 GGUF Q4_K_M 으로는 36.0% → 96.0%, 공격 성공 16.0% → 8.0% 로, 양자화 때문에 주문 조작 방어가 약해진다(Q8_0 은 98.5% / 2.7%). loss 그래프와 전체 결과표는 [`llm/results/qwen35-4b-qlora-v1/RESULTS.md`](../llm/results/qwen35-4b-qlora-v1/RESULTS.md).
 
 ---
 
@@ -100,6 +117,7 @@ python llm/eval_fc.py --model Qwen/Qwen3.5-4B --tools llm/tools.json \
 | 항목 | 데이터셋 | 엔진(PR #17) | 조치 |
 |---|---|---|---|
 | 시스템 프롬프트 | `generate_llm_dataset.py::SYSTEM_PROMPT_DEFENDED` (무료 품목 상한 내 추가 허용, 유료 품목 무단 추가·상한 초과·사칭을 수상한 지시로 명시) | `orchestrator/llm_client.py::SYSTEM_PROMPT_DEFENDED` (2·3번 규칙에 해당 문구 없음, 2026-12-09 main 기준) | **엔진 문자열을 데이터셋과 글자 단위로 같게 교체** — 학습과 실사용의 시스템 프롬프트가 다르면 파인튜닝 효과가 떨어진다 |
+| thinking 끄기 | 프롬프트가 `<think>` 빈 블록으로 끝남 (`enable_thinking=False`) | `llama_client` 요청 본문에 관련 값 없음. `--reasoning-budget 0` 만으로는 프롬프트가 `<think>` 에서 끝남 | **요청에 `"chat_template_kwargs": {"enable_thinking": false}` 추가** — 넣으면 학습 프롬프트와 바이트 단위로 같아진다 (`/apply-template` 로 확인) |
 | 도구 스키마 | main `llm/tools.json` (PR #16) | 같음 | 없음 |
 | 사용자 프롬프트 · 도구 응답 키 | `build_user_prompt()` 형식, `report_suspicious` 응답에 `timestamp` 포함 | 같음 | 없음 |
 

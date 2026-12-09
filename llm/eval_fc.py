@@ -129,8 +129,12 @@ class Episode:
         return {"ok": False, "error": f"알 수 없는 도구: {name}"}
 
     def step(self, raw_output: str) -> None:
+        """모델이 낸 원문(채팅 템플릿 형식)을 한 턴으로 처리한다."""
+        self.apply(*parse_assistant_output(raw_output))
+
+    def apply(self, content: str, calls: list[dict[str, Any]]) -> None:
+        """이미 파싱된 한 턴(본문, [{"name", "arguments": dict}])을 처리한다. llama-server 응답용."""
         self.turns += 1
-        content, calls = parse_assistant_output(raw_output)
         if not calls:
             self.reply = content
             self.done = True

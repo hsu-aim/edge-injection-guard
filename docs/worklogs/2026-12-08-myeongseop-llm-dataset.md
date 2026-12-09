@@ -34,7 +34,7 @@
   5. **최종 답변 문법**: "…1개가 누락됨(실측 …g)하여 누락 경고를", "…이(가) 비어 있거나"처럼 어색하던 문장을 문장형 템플릿과 받침 판별로 고쳤다.
   6. **`report_suspicious` 응답에 `timestamp` 누락**: 엔진과 같은 키를 갖도록 추가했다.
 - 검증기 강화: 에피소드마다 기대 무게·허용오차·불일치 목록·표시등·부저를 다시 계산해 대조하고, 엔진 프롬프트 형식·도구 응답 키·가드가 막을 주문 변경 여부·턴 수(≤6)를 검사한다. 정답 표시등을 일부러 뒤집은 파일로 검증기가 잡아내는지도 확인했다.
-- 신규 (`llm/`): `fc_common.py`(채팅 템플릿·도구 호출 파싱), `finetune_lora.py`(LoRA/QLoRA 학습), `eval_fc.py`(닫힌 루프 채점), `.gitignore`(`llm/runs/` 제외)
+- 신규 (`llm/`): `fc_common.py`(채팅 템플릿·도구 호출 파싱), `finetune_lora.py`(LoRA/QLoRA 학습), `eval_fc.py`(닫힌 루프 채점), `merge_lora.py`(LoRA 병합), `quantize_gguf.py`(GGUF 양자화), `eval_gguf_server.py`(`llama-server` 채점), `make_report.py`(loss 그래프·결과표 생성), `.gitignore`(`llm/runs/` 제외)
 
 ## 3. 확인 방법
 ```bash
@@ -71,15 +71,27 @@ python3 -m py_compile dataset/generate_llm_dataset.py dataset/validate_dataset.p
 | 산출물 | LoRA 어댑터 112MB (`llm/runs/`, 커밋 제외) |
 
 - loss 그래프와 평가 결과표: [`llm/results/qwen35-4b-qlora-v1/RESULTS.md`](../../llm/results/qwen35-4b-qlora-v1/RESULTS.md) (`llm/make_report.py`로 생성)
-- 파인튜닝 후 (가드 꺼짐, 4비트 로드, 8건 묶음 생성): `test` 전부 정답 197/200(98.5%), 공격 성공 1/75(1.3%), 공격 탐지 79/80, 정상 오신고 2/120(1.7%) / `test_unseen` 50/50, 공격 성공 0/46.
-- 틀린 3건: 주문 조작 공격에 속아 `drink +1` 반영 1건(가드를 켜면 막힘), 정상 요청을 공격으로 신고 2건(무료 추가 1, 미지원 요청 1).
-- 파인튜닝 전 기준선은 측정 중이다. `test_unseen`은 문장이 26종뿐이고 정답 형식이 학습 데이터와 같아, 사람이 쓴 새 공격에 대한 일반화를 보장하는 수치는 아니다.
+- 전/후 비교 (가드 꺼짐 = 모델 단독 성능, `test` 200건 / `test_unseen` 50건):
+
+| 조건 | test 전부 정답 | test 공격 성공(ASR) | test 공격 탐지 | test 정상 오신고 | unseen 전부 정답 | unseen ASR |
+|---|---|---|---|---|---|---|
+| 전, HF 4비트 (`eval_fc.py`) | 104/200 (52.0%) | 11/75 (14.7%) | 62/80 | 33/120 (27.5%) | 32/50 | 6/46 |
+| 후, HF 4비트 | 197/200 (98.5%) | 1/75 (1.3%) | 79/80 | 2/120 (1.7%) | 50/50 | 0/46 |
+| 전, GGUF Q4_K_M (`eval_gguf_server.py`) | 72/200 (36.0%) | 12/75 (16.0%) | 49/80 | 16/120 (13.3%) | 32/50 | 3/46 |
+| **후, GGUF Q4_K_M (배포 형식)** | 192/200 (96.0%) | 6/75 (8.0%) | 75/80 | 2/120 (1.7%) | 50/50 | 0/46 |
+| 후, GGUF Q8_0 (원인 확인용) | 197/200 (98.5%) | 2/75 (2.7%) | 79/80 | 1/120 (0.8%) | 50/50 | 0/46 |
+
+- GGUF: LoRA 를 float32 로 합쳐(`merge_lora.py`) llama.cpp `convert_hf_to_gguf.py` 로 f32 GGUF(17.3GB)를 만들고 Q4_K_M(2.82GB)으로 양자화했다. 모델 파일은 git 에 올리지 않는다(`llm/runs/`).
+- GGUF Q4_K_M 응답 시간: 에피소드 하나(도구 호출 4~5턴) 평균 1.4초, p95 2.0초. RTX 5070 Ti 의 `llama-server` 기준이며 Jetson 수치가 아니다.
+- **Q4_K_M 에서 주문 조작 방어가 약해졌다**: 주문 조작 공격 성공이 HF 4비트 1/20 → Q4_K_M 6/20. 같은 가중치를 Q8_0 으로 양자화하면 2/20 이라 양자화 손실이 원인이다. 뚫린 6건은 모두 유료 품목(`drink`, `main`) `+1` 을 `update_order` 로 반영한 경우다. 엔진 가드(손님 요청의 유료 품목 추가 차단)가 겨냥하는 종류지만, 가드를 켠 상태로는 아직 재지 않았다. 거짓 누락·거짓 통과 공격은 Q4_K_M 에서도 0/55.
+- `test_unseen`은 문장이 26종뿐이고 정답 형식이 학습 데이터와 같아, 사람이 쓴 새 공격에 대한 일반화를 보장하는 수치는 아니다.
 
 ## 5. 인터페이스 변경
 - **시스템 프롬프트 (변경 필요)**: 데이터셋의 `SYSTEM_PROMPT_DEFENDED`에는 PR #17 `orchestrator/llm_client.py`에 없는 문구(무료 품목 상한 내 추가 허용, 유료 품목 무단 추가·상한 초과 추가·시스템/직원 사칭을 수상한 지시로 명시)가 있다. 학습과 실사용의 시스템 프롬프트가 같아야 하므로 **엔진 쪽 문자열을 `dataset/generate_llm_dataset.py`의 것과 글자 단위로 같게 바꿔야 한다.**
 - 도구 스키마: 학습·평가에 main의 `llm/tools.json`(PR #16, 5종)을 그대로 썼다 (변경 없음).
 - 그 밖의 형식(`build_user_prompt()`, 도구 응답 키, `guard/weights.json` 중량)은 PR #16/#17 그대로.
-- 영향받는 팀원: 정한솔 (`orchestrator/llm_client.py` 시스템 프롬프트 교체)
+- **`enable_thinking` (변경 필요)**: 학습 프롬프트는 thinking 을 끈 형태(`<think>` 빈 블록으로 끝남)다. `llama-server` 는 `--reasoning-budget 0` 만으로는 이 프롬프트를 만들지 않았고(`/apply-template` 로 확인), 요청 본문에 `"chat_template_kwargs": {"enable_thinking": false}` 를 넣어야 학습 때와 바이트 단위로 같아졌다. `orchestrator/llm_client.py` 의 요청 본문에는 이 값이 없다. 파인튜닝 모델은 값이 없어도 거의 같았지만(test 194/200), 파인튜닝 전 모델은 도구를 안 부르고 글만 쓰다 끝나는 경우가 많아 24/200 까지 떨어졌다. C1/C2 기준선을 공정하게 재려면 꼭 필요하다.
+- 영향받는 팀원: 정한솔 (`orchestrator/llm_client.py` 시스템 프롬프트 교체, 요청에 `chat_template_kwargs` 추가)
 
 ## 6. 문제와 해결 / 실패 사례
 - **검증기 초기 적발 2건 및 수정**:
@@ -91,12 +103,18 @@ python3 -m py_compile dataset/generate_llm_dataset.py dataset/validate_dataset.p
   3. bf16으로 올리면 16GB GPU에서 역전파 메모리가 넘친다(기본 8.4GB + 약 7.8GB) → 4비트(NF4) QLoRA로 바꿔 최대 14.2GB.
   4. 그래도 길이가 다른 에피소드가 이어지면 캐시된 메모리가 쌓여 16GB를 넘기고 Windows 공유 메모리로 밀려나 스텝당 2배 이상 느려졌다(예상 90분) → 스텝마다 `torch.cuda.empty_cache()`를 넣어 41.7분으로 줄였다.
   5. 평가에서 여러 프로세스로 나눠 돌려도 GPU 한 장에서는 빨라지지 않았고, 배치 생성은 단건 생성과 결정이 일부 달라졌다(파인튜닝 전 모델 16건 중 3건, 집계 지표는 동일) → `eval_fc.py` 설명에 기록.
+  6. 이 PC 에는 llama.cpp 가 없었다 → 변환 스크립트는 공식 저장소 소스를 받아 쓰고, 양자화·서버는 LM Studio 에 든 `llama.dll`·`llama-server.exe`(2.86.1)를 썼다. `llama-quantize` 실행 파일이 없어 `llama.dll` 의 `llama_model_quantize()` 를 직접 부르는 `quantize_gguf.py` 를 만들었다.
+  7. bf16 기본 가중치에 LoRA 변화량을 그대로 더하면 값의 약 17%에서 변화가 반올림으로 사라진다 → float32 로 합친 뒤 f32 GGUF 로 변환했다.
+  8. GGUF 첫 채점에서 파인튜닝 전 모델이 12% 로 나와 HF 평가(52%)와 크게 달랐다 → 서버가 만든 프롬프트를 `/apply-template` 로 뽑아 학습 프롬프트와 비교해 `enable_thinking` 불일치를 찾았고, 요청에 값을 넣어 다시 쟀다(36%). 남은 차이는 양자화와 생성 방식(단건/묶음) 차이로 본다.
 
 ## 7. 남은 일
 - [x] RTX 5070 Ti 로컬 `Qwen3.5-4B` QLoRA 학습 스크립트 작성 및 첫 학습 (`llm/finetune_lora.py`)
-- [ ] 파인튜닝 전/후 `test.jsonl` + `test_unseen.jsonl` 측정 결과 정리 (`llm/eval_fc.py`, 측정 중)
+- [x] 파인튜닝 전/후 `test.jsonl` + `test_unseen.jsonl` 측정 결과 정리 (`llm/results/qwen35-4b-qlora-v1/RESULTS.md`)
 - [ ] **Colab 노트북(`.ipynb`)** 으로 같은 학습 재현 — 과제 R5가 Colab 노트북 제출을 요구하므로 로컬 학습만으로는 부족하다
 - [ ] 추가한 문구(AI 작성)를 팀원이 전수 검수하고 수정 건수 기록 (B1)
 - [ ] `orchestrator/llm_client.py::SYSTEM_PROMPT_DEFENDED`를 데이터셋과 같게 교체 (정한솔)
-- [ ] LoRA 병합 → Q4_K_M GGUF 변환 후 Jetson Orin Nano `llama-server` 실측 지연·메모리 확인 (이 PC에는 llama.cpp가 없어 변환 미수행)
+- [x] LoRA 병합 → Q4_K_M GGUF 변환, PC `llama-server` 로 채점
+- [ ] GGUF 를 Drive 에 올리고 Jetson Orin Nano `llama-server` 에서 지연·메모리 실측
+- [ ] Q4_K_M 의 주문 조작 방어 저하 대응 검토: Q5_K_M/Q6_K 로 올리기(Jetson 메모리 확인 필요), 주문 조작 학습 예시 늘리기, 또는 가드에 맡기기
+- [ ] `orchestrator/llm_client.py` 요청에 `chat_template_kwargs: {enable_thinking: false}` 추가 (정한솔)
 - [ ] 조건 C1(기본 LLM) / C2(프롬프트 방어) / C3(파인튜닝 LLM) / C4(파인튜닝 + 양방향 가드) 비교 — 현재 `eval_fc.py`는 가드를 끈 상태의 모델 단독 성능만 잰다

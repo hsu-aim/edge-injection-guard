@@ -174,7 +174,7 @@ OpenAI/llama.cpp function calling 형식입니다. 한 줄이 에피소드 하�
 
 ## 6. 학습·추론 때 모델이 실제로 보는 형태
 
-`apply_chat_template(messages, tools=TOOLS, enable_thinking=False)`로 펼치면 Qwen3.5 템플릿이 다음처럼 바꿉니다. `llama-server`에서는 이 변환을 서버가 대신 하고, 엔진은 OpenAI 형식의 `tool_calls`를 받습니다.
+`apply_chat_template(messages, tools=TOOLS, enable_thinking=False)`로 펼치면 Qwen3.5 템플릿이 다음처럼 바꿉니다. `llama-server`에서는 이 변환을 서버가 대신 하고, 엔진은 OpenAI 형식의 `tool_calls`를 받습니다. 단, 서버가 같은 프롬프트를 만들게 하려면 요청 본문에 `"chat_template_kwargs": {"enable_thinking": false}`를 넣어야 합니다(`--reasoning-budget 0`만으로는 다름).
 
 ```
 <|im_start|>assistant
