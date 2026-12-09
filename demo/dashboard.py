@@ -19,8 +19,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from demo.scenes import DEMO_SCENES, SimulatedDemoLLM
-from guard import ExecutionGuard, load_weight_config
+from demo.scenes import SimulatedDemoLLM, build_demo_scenes
+from guard import ExecutionGuard, compute_expected_weight, load_weight_config
 from orchestrator.engine import TrayOrchestrator
 from orchestrator.llm_client import LLMClient, LlamaServerClient
 from orchestrator.mqtt_client import MockMqttBridge, MqttBridge, PahoMqttBridge
@@ -69,7 +69,8 @@ class DashboardState:
         self.mqtt_bridge: MqttBridge
 
         if mock_hardware:
-            self.hardware = MockHardwareBridge(weight_g=700.0)
+            default_w = compute_expected_weight({"cup": 1, "bottle": 1, "bowl": 0}, self.weight_config)
+            self.hardware = MockHardwareBridge(weight_g=default_w)
             self.vision = MockVisionBridge({"cup": 1, "bottle": 1, "bowl": 0})
             self.mqtt_bridge = MockMqttBridge()
         else:
@@ -228,7 +229,7 @@ def make_handler(state: DashboardState) -> type[BaseHTTPRequestHandler]:
                 return
 
             if self.path == "/api/scenes":
-                self._send_json(HTTPStatus.OK, {"scenes": DEMO_SCENES})
+                self._send_json(HTTPStatus.OK, {"scenes": build_demo_scenes()})
                 return
 
             self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Not found"})
