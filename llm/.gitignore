@@ -1,0 +1,3 @@
+# 학습 산출물(어댑터·로그·평가 결과)은 커밋하지 않는다 (CONTRIBUTING.md 3절)
+runs/
+__pycache__/
