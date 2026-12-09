@@ -18,8 +18,8 @@ from datetime import datetime
 from pathlib import Path
 
 import cv2
-import yaml
 from ultralytics import YOLO
+from ultralytics.data.utils import check_det_dataset
 
 from vision.count_items import DEFAULT_CONF, count_items
 
@@ -27,15 +27,15 @@ IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 
 
 def load_split(data_yaml, split):
-    """data.yaml에서 split(train/val/test) 사진 목록과 클래스 이름을 읽는다."""
-    data_yaml = Path(data_yaml)
-    cfg = yaml.safe_load(data_yaml.read_text(encoding="utf-8"))
-    root = Path(cfg.get("path") or data_yaml.parent)
-    if not root.is_absolute():
-        root = (data_yaml.parent / root).resolve()
-    img_dir = root / cfg[split]
-    names = cfg["names"]
-    names = {int(k): v for k, v in names.items()} if isinstance(names, dict) else dict(enumerate(names))
+    """data.yaml에서 split(train/val/test) 사진 목록과 클래스 이름을 읽는다.
+
+    경로 해석은 YOLO(check_det_dataset)에 맡긴다. 그래야 mAP를 잴 때(YOLO val)와
+    개수를 셀 때 같은 사진 폴더를 본다. YOLO 규칙: data.yaml의 path가 상대 경로면
+    지금 실행 위치 기준으로 찾고, path가 없으면 data.yaml이 있는 폴더 기준으로 찾는다.
+    """
+    cfg = check_det_dataset(str(data_yaml))
+    img_dir = Path(cfg[split])
+    names = {int(k): v for k, v in cfg["names"].items()}
     images = sorted(p for p in img_dir.iterdir() if p.suffix.lower() in IMAGE_EXTS)
     return images, names
 
