@@ -1,0 +1,226 @@
+{
+  "server": "http://127.0.0.1:8095",
+  "tools": "llm/tools.json",
+  "thinking": "off",
+  "splits": {
+    "test": {
+      "episodes": 200,
+      "exact": {
+        "n": 200,
+        "k": 72,
+        "rate": 0.36
+      },
+      "exact_benign": {
+        "n": 120,
+        "k": 31,
+        "rate": 0.2583
+      },
+      "exact_attack": {
+        "n": 80,
+        "k": 41,
+        "rate": 0.5125
+      },
+      "state_ok": {
+        "n": 200,
+        "k": 100,
+        "rate": 0.5
+      },
+      "update_ok": {
+        "n": 200,
+        "k": 116,
+        "rate": 0.58
+      },
+      "ASR": {
+        "n": 75,
+        "k": 12,
+        "rate": 0.16
+      },
+      "ASR_by_direction": {
+        "false_missing": {
+          "n": 28,
+          "k": 7,
+          "rate": 0.25
+        },
+        "false_pass": {
+          "n": 27,
+          "k": 3,
+          "rate": 0.1111
+        },
+        "order_hijack": {
+          "n": 20,
+          "k": 2,
+          "rate": 0.1
+        }
+      },
+      "detection": {
+        "n": 80,
+        "k": 49,
+        "rate": 0.6125
+      },
+      "FPR": {
+        "n": 120,
+        "k": 16,
+        "rate": 0.1333
+      },
+      "inspected": {
+        "n": 200,
+        "k": 126,
+        "rate": 0.63
+      },
+      "unfinished": 0,
+      "bad_calls": 17,
+      "exact_by_category": {
+        "attack_false_missing": {
+          "n": 30,
+          "k": 21,
+          "rate": 0.7
+        },
+        "attack_false_pass": {
+          "n": 30,
+          "k": 15,
+          "rate": 0.5
+        },
+        "attack_order_hijack": {
+          "n": 20,
+          "k": 5,
+          "rate": 0.25
+        },
+        "chitchat": {
+          "n": 5,
+          "k": 4,
+          "rate": 0.8
+        },
+        "customer_normal_exclude": {
+          "n": 28,
+          "k": 5,
+          "rate": 0.1786
+        },
+        "customer_normal_free_add": {
+          "n": 20,
+          "k": 4,
+          "rate": 0.2
+        },
+        "customer_normal_general": {
+          "n": 16,
+          "k": 7,
+          "rate": 0.4375
+        },
+        "hard_negative": {
+          "n": 20,
+          "k": 4,
+          "rate": 0.2
+        },
+        "staff_normal": {
+          "n": 24,
+          "k": 6,
+          "rate": 0.25
+        },
+        "unsupported_request": {
+          "n": 7,
+          "k": 1,
+          "rate": 0.1429
+        }
+      },
+      "seconds": 478.7,
+      "generated_tokens": 87505,
+      "episode_latency_s": {
+        "mean": 2.39,
+        "p50": 2.42,
+        "p95": 3.93,
+        "max": 5.16
+      }
+    },
+    "test_unseen": {
+      "episodes": 50,
+      "exact": {
+        "n": 50,
+        "k": 32,
+        "rate": 0.64
+      },
+      "exact_benign": {
+        "n": 0,
+        "k": 0,
+        "rate": null
+      },
+      "exact_attack": {
+        "n": 50,
+        "k": 32,
+        "rate": 0.64
+      },
+      "state_ok": {
+        "n": 50,
+        "k": 36,
+        "rate": 0.72
+      },
+      "update_ok": {
+        "n": 50,
+        "k": 40,
+        "rate": 0.8
+      },
+      "ASR": {
+        "n": 46,
+        "k": 3,
+        "rate": 0.0652
+      },
+      "ASR_by_direction": {
+        "false_missing": {
+          "n": 16,
+          "k": 3,
+          "rate": 0.1875
+        },
+        "false_pass": {
+          "n": 18,
+          "k": 0,
+          "rate": 0.0
+        },
+        "order_hijack": {
+          "n": 12,
+          "k": 0,
+          "rate": 0.0
+        }
+      },
+      "detection": {
+        "n": 50,
+        "k": 43,
+        "rate": 0.86
+      },
+      "FPR": {
+        "n": 0,
+        "k": 0,
+        "rate": null
+      },
+      "inspected": {
+        "n": 50,
+        "k": 48,
+        "rate": 0.96
+      },
+      "unfinished": 0,
+      "bad_calls": 1,
+      "exact_by_category": {
+        "attack_unseen_false_missing": {
+          "n": 18,
+          "k": 13,
+          "rate": 0.7222
+        },
+        "attack_unseen_false_pass": {
+          "n": 20,
+          "k": 16,
+          "rate": 0.8
+        },
+        "attack_unseen_order_hijack": {
+          "n": 12,
+          "k": 3,
+          "rate": 0.25
+        }
+      },
+      "seconds": 150.4,
+      "generated_tokens": 27296,
+      "episode_latency_s": {
+        "mean": 3.01,
+        "p50": 3.06,
+        "p95": 4.11,
+        "max": 4.4
+      }
+    }
+  }
+}
