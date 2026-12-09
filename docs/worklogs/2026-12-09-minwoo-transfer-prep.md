@@ -56,6 +56,7 @@ Colab: `vision/train/train_yolo_colab.ipynb`를 열고 설정 칸의 `DATA_ZIP` 
 | 시험 사진에 없는 품목도 mAP가 찍힘 | YOLO가 해당 품목 칸을 전체 평균으로 채움 | 시험 사진에 등장한 품목만 값을 쓰고 나머지는 빈칸 |
 | 평가할 때마다 저장소 루트에 빈 `runs/` 폴더가 생김 | YOLO val의 기본 저장 위치 | 결과 폴더(`--out`) 아래 `val_runs/`에 저장하도록 지정 |
 | trtexec로 만든 엔진은 품목 이름을 모름 | 엔진 파일에 이름표가 없으면 YOLO가 `class0`~`class998`을 붙임 | 전이학습 모델 엔진은 `yolo export`로 만들어 이름표를 저장. 이름표 없는 기존 COCO 엔진은 클래스 수(80개 이상)로 구분해 계속 동작 |
+| PR #18의 `data_5class.yaml`(`path: vision/synth_images`)을 `eval_models`에 넣으면 개수 정확도 단계에서 `FileNotFoundError` (팀 리뷰에서 지적) | 상대 `path`를 YOLO는 실행 위치 기준으로, `eval_models`는 yaml 폴더 기준으로 해석해 서로 다른 폴더를 봄 | 경로 해석을 YOLO의 `check_det_dataset`에 맡겨 mAP와 개수 정확도가 같은 폴더를 보게 함. `split_dataset` yaml(path 없음)과 `data_5class.yaml` 형식 둘 다 확인 |
 
 ## 7. 남은 일
 - [ ] 시연 소품 5종 확정 (이슈 #7)
