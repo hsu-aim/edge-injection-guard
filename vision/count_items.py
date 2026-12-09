@@ -31,7 +31,11 @@ def get_model(weights=DEFAULT_WEIGHTS):
 def detect(frame, conf=DEFAULT_CONF, model=None, **kwargs):
     """YOLO 결과 원본을 돌려준다 (박스 그리기·디버깅·속도 측정용).
     model을 주면 그 모델을 쓰고, 안 주면 YOLO_WEIGHTS 모델을 쓴다.
-    kwargs는 YOLO predict 옵션으로 그대로 넘긴다 (예: rect=False)."""
+    kwargs는 YOLO predict 옵션으로 그대로 넘긴다 (예: rect=False).
+
+    agnostic_nms=True: 같은 물건에 cup 박스와 bowl 박스가 겹쳐 둘 다 남으면 한 물건이
+    2개로 세진다. 종류와 상관없이 겹친 박스는 확신도가 높은 하나만 남긴다."""
+    kwargs.setdefault("agnostic_nms", True)
     m = model if model is not None else get_model()
     return m(frame, conf=conf, classes=list(TARGETS), verbose=False, **kwargs)[0]
 
