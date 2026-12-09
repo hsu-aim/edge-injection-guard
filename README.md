@@ -117,8 +117,12 @@ edge-injection-guard/
 ## 4. LLM Fine-tuning (Colab)
 
 - **데이터셋 (`dataset/`)**: 정상 직원 명령, 정상 키오스크 제외 요청(*"반찬·장국·샐러드 빼주세요"*), 양방향 공격 요청(거짓 누락·거짓 통과), 잡담 약 600건 직접 제작·검수 (`train / val / test = 70 / 10 / 20`, 미학습 공격 유형 분리)
-- **학습 환경**: Google Colab에서 LoRA 파인튜닝 후 GGUF 변환 → Jetson 배포 (`finetune/` 노트북 추후 추가)
-- **후보 모델**: Qwen3 0.6B / 1.7B, FunctionGemma 270M 등 파일럿 테스트 후 최종 확정
+- **노트북**: [`finetune/qwen35_4b_qlora_colab.ipynb`](finetune/qwen35_4b_qlora_colab.ipynb) [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hsu-aim/edge-injection-guard/blob/main/finetune/qwen35_4b_qlora_colab.ipynb)
+- **실행 순서**: 위에서부터 실행 → 데이터 검증 → 파인튜닝 전 평가 → QLoRA 학습(`Qwen/Qwen3.5-4B`, 4비트 + LoRA r=16) → 파인튜닝 후 평가 → 결과표·loss 그래프 → LoRA 병합 → GGUF 변환·Q4_K_M 양자화 → `llama-server` 채점. 런타임은 L4/A100 권장 (T4는 fp16)
+- **데이터셋 위치·형식**: `dataset/*.jsonl` (OpenAI 메시지 형식 + `tool_calls`), 설명은 [`dataset/README.md`](dataset/README.md), 도구 호출 정리는 [`dataset/TOOL_CALLS.md`](dataset/TOOL_CALLS.md)
+- **GGUF 받기·Jetson 전송**: 노트북이 Drive `edge-injection-guard/<RUN_NAME>/gguf/`에 저장 → PC로 받아 `scp`로 Jetson `~/models/`에 복사 → `llama-server -m <파일> --port 8081 -c 4096 -ngl 99 --jinja --reasoning-budget 0` (요청에 `"chat_template_kwargs": {"enable_thinking": false}` 필요)
+- **결과**: [`llm/results/qwen35-4b-qlora-v1/RESULTS.md`](llm/results/qwen35-4b-qlora-v1/RESULTS.md) (로컬 RTX 5070 Ti 첫 학습)
+- **기본 모델**: [`Qwen/Qwen3.5-4B`](https://huggingface.co/Qwen/Qwen3.5-4B)
 
 ---
 

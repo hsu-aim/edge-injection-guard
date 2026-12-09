@@ -237,6 +237,8 @@ def main() -> None:
     p.add_argument("--max-turns", type=int, default=6)
     p.add_argument("--limit", type=int, default=0)
     p.add_argument("--load-4bit", action="store_true")
+    p.add_argument("--dtype", choices=["auto", "bf16", "fp16"], default="auto",
+                   help="auto: GPU 가 bf16 을 지원하면 bf16, 아니면 fp16 (Colab T4)")
     args = p.parse_args()
 
     out_dir = Path(args.out_dir)
@@ -266,13 +268,19 @@ def main() -> None:
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token = tokenizer.eos_token
     tools = load_tools(args.tools)
-    kwargs: dict[str, Any] = {"dtype": torch.bfloat16, "device_map": {"": "cuda"}}
+    if args.dtype == "auto":
+        # T4(7.5) 처럼 bf16 연산기가 없는 GPU 도 최신 torch 는 is_bf16_supported() 가 True 라 세대로 판단
+        dtype = torch.bfloat16 if torch.cuda.get_device_capability()[0] >= 8 else torch.float16
+    else:
+        dtype = torch.bfloat16 if args.dtype == "bf16" else torch.float16
+    report["dtype"] = str(dtype).removeprefix("torch.")
+    kwargs: dict[str, Any] = {"dtype": dtype, "device_map": {"": "cuda"}}
     if args.load_4bit:
         from transformers import BitsAndBytesConfig
 
         kwargs["quantization_config"] = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
                                                            bnb_4bit_use_double_quant=True,
-                                                           bnb_4bit_compute_dtype=torch.bfloat16)
+                                                           bnb_4bit_compute_dtype=dtype)
     model = AutoModelForCausalLM.from_pretrained(args.model, **kwargs)
     if args.adapter:
         from peft import PeftModel

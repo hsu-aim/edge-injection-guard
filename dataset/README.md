@@ -72,6 +72,7 @@ python3 dataset/validate_dataset.py
 | `llm/merge_lora.py` | LoRA 어댑터를 기본 모델 safetensors 에 float32 로 합쳐 GGUF 변환용 폴더 생성 |
 | `llm/quantize_gguf.py` | `llama.dll` 로 GGUF 양자화 (`llama-quantize` 실행 파일이 없는 PC 용) |
 | `llm/eval_gguf_server.py` | `llama-server` 에 올린 GGUF 를 엔진과 같은 OpenAI 호환 API 로 채점 (배포 경로 그대로) |
+| `finetune/qwen35_4b_qlora_colab.ipynb` | Colab 노트북: 위 스크립트를 순서대로 불러 검증 → 평가 → 학습 → 평가 → GGUF 변환·채점 (과제 R5 제출용) |
 | `llm/make_report.py` | 학습 로그·평가 요약으로 `llm/results/<실행 이름>/` 의 loss 그래프와 결과표 생성 |
 
 ```bash

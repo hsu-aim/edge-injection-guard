@@ -108,6 +108,8 @@ def main() -> None:
     p.add_argument("--seed", type=int, default=2026)
     p.add_argument("--limit", type=int, default=0, help="스모크 테스트용: 앞에서 N건만 학습")
     p.add_argument("--no-grad-checkpointing", action="store_true")
+    p.add_argument("--dtype", choices=["auto", "bf16", "fp16"], default="auto",
+                   help="연산 정밀도. auto: GPU 가 bf16 을 지원하면 bf16, 아니면 fp16 (Colab T4). fp16 은 GradScaler 를 쓴다")
     args = p.parse_args()
 
     from peft import LoraConfig, get_peft_model
@@ -116,8 +118,14 @@ def main() -> None:
     random.seed(args.seed)
     torch.manual_seed(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    use_bf16 = device.type == "cuda" and torch.cuda.is_bf16_supported()
+    if args.dtype == "auto":
+        # T4(7.5) 처럼 bf16 연산기가 없는 GPU 도 최신 torch 는 is_bf16_supported() 가 True(에뮬레이션)라 세대로 판단
+        use_bf16 = device.type == "cuda" and torch.cuda.get_device_capability()[0] >= 8
+    else:
+        use_bf16 = args.dtype == "bf16"
     amp_dtype = torch.bfloat16 if use_bf16 else torch.float16
+    # fp16 은 표현 범위가 좁아 작은 기울기가 0 으로 사라지므로 loss 를 키워 역전파한 뒤 되돌린다
+    scaler = torch.amp.GradScaler("cuda", enabled=device.type == "cuda" and not use_bf16)
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -184,7 +192,7 @@ def main() -> None:
         return args.lr * 0.5 * (1.0 + math.cos(math.pi * prog))
 
     log = {"args": vars(args), "train_loss": [], "val_loss": []}
-    print(f"[train] 장치 {device} | 정밀도 {'bf16' if use_bf16 else 'fp32/amp16'} | 총 {total_steps} 스텝 "
+    print(f"[train] 장치 {device} | 정밀도 {'bf16' if use_bf16 else 'fp16 + GradScaler'} | 총 {total_steps} 스텝 "
           f"(에폭당 {steps_per_epoch}, 실효 배치 {args.batch_size * args.grad_accum})", flush=True)
 
     step, micro, running, t_start = 0, 0, [], time.time()
@@ -203,7 +211,7 @@ def main() -> None:
         ids, att, lab = collate([train[i] for i in batch_idx], tokenizer.pad_token_id, device)
         with torch.autocast("cuda", dtype=amp_dtype, enabled=device.type == "cuda"):
             out = model(input_ids=ids, attention_mask=att, labels=lab)
-        (out.loss / args.grad_accum).backward()
+        scaler.scale(out.loss / args.grad_accum).backward()
         running.append(out.loss.item())
         micro += 1
         if device.type == "cuda":
@@ -211,10 +219,12 @@ def main() -> None:
             del out, ids, att, lab
             torch.cuda.empty_cache()
         if micro % args.grad_accum == 0:
+            scaler.unscale_(opt)
             torch.nn.utils.clip_grad_norm_(params, 1.0)
             for g in opt.param_groups:
                 g["lr"] = lr_at(step)
-            opt.step()
+            scaler.step(opt)  # 기울기에 inf/nan 이 있으면 이번 스텝은 건너뛴다 (bf16 에서는 그냥 opt.step())
+            scaler.update()
             opt.zero_grad(set_to_none=True)
             step += 1
             if step % 10 == 0 or step == total_steps:

@@ -31,7 +31,8 @@ METRICS = [
 ]
 COLUMNS = [
     ("base", "전 (HF 4비트)"), ("ft", "후 (HF 4비트)"),
-    ("gguf_base_q4km", "전 (GGUF Q4_K_M)"), ("gguf_q4km", "후 (GGUF Q4_K_M)"), ("gguf_q8", "후 (GGUF Q8_0)"),
+    ("gguf_base_q4km", "전 (GGUF Q4_K_M)"), ("gguf_q4km", "후 (GGUF Q4_K_M)"), ("gguf_q5km", "후 (GGUF Q5_K_M)"),
+    ("gguf_q6k", "후 (GGUF Q6_K)"), ("gguf_q8", "후 (GGUF Q8_0)"),
 ]
 # 요청에 enable_thinking=false 를 넣지 않고 llama-server 기본 동작(--reasoning-budget 0 만)으로 잰 결과
 MISMATCH_COLUMNS = [("gguf_base_q4km_rb0", "전 (GGUF Q4_K_M)"), ("gguf_q4km_rb0", "후 (GGUF Q4_K_M)")]

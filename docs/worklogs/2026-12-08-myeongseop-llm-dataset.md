@@ -35,6 +35,8 @@
   6. **`report_suspicious` 응답에 `timestamp` 누락**: 엔진과 같은 키를 갖도록 추가했다.
 - 검증기 강화: 에피소드마다 기대 무게·허용오차·불일치 목록·표시등·부저를 다시 계산해 대조하고, 엔진 프롬프트 형식·도구 응답 키·가드가 막을 주문 변경 여부·턴 수(≤6)를 검사한다. 정답 표시등을 일부러 뒤집은 파일로 검증기가 잡아내는지도 확인했다.
 - 신규 (`llm/`): `fc_common.py`(채팅 템플릿·도구 호출 파싱), `finetune_lora.py`(LoRA/QLoRA 학습), `eval_fc.py`(닫힌 루프 채점), `merge_lora.py`(LoRA 병합), `quantize_gguf.py`(GGUF 양자화), `eval_gguf_server.py`(`llama-server` 채점), `make_report.py`(loss 그래프·결과표 생성), `.gitignore`(`llm/runs/` 제외)
+- 신규 (`finetune/`): `qwen35_4b_qlora_colab.ipynb` — Colab 에서 저장소를 받아 데이터 검증 → 기준선 평가 → QLoRA 학습 → 평가 → 결과표 → LoRA 병합 → GGUF 변환·양자화 → `llama-server` 채점까지 실행. 결과·어댑터·GGUF 는 Drive 에 복사
+- `finetune_lora.py`, `eval_fc.py`: `--dtype auto|bf16|fp16` 추가. Colab T4(bf16 미지원)는 fp16 + GradScaler 로 학습한다. bf16 지원 여부는 GPU 세대(compute capability 8.0 이상)로 판단 (최신 torch 는 T4 에서도 `is_bf16_supported()` 가 True)
 
 ## 3. 확인 방법
 ```bash
@@ -110,7 +112,8 @@ python3 -m py_compile dataset/generate_llm_dataset.py dataset/validate_dataset.p
 ## 7. 남은 일
 - [x] RTX 5070 Ti 로컬 `Qwen3.5-4B` QLoRA 학습 스크립트 작성 및 첫 학습 (`llm/finetune_lora.py`)
 - [x] 파인튜닝 전/후 `test.jsonl` + `test_unseen.jsonl` 측정 결과 정리 (`llm/results/qwen35-4b-qlora-v1/RESULTS.md`)
-- [ ] **Colab 노트북(`.ipynb`)** 으로 같은 학습 재현 — 과제 R5가 Colab 노트북 제출을 요구하므로 로컬 학습만으로는 부족하다
+- [x] Colab 노트북 작성 (`finetune/qwen35_4b_qlora_colab.ipynb`)
+- [ ] **Colab 에서 노트북 실행** 후 출력이 남은 노트북과 `llm/results/qwen35-4b-qlora-colab/` 커밋 — 과제 R5 는 Colab 파인튜닝·노트북 제출을 요구한다. 노트북은 Colab 에서 아직 한 번도 돌려 보지 않았다 (fp16 경로, Linux `cmake` 빌드 포함)
 - [ ] 추가한 문구(AI 작성)를 팀원이 전수 검수하고 수정 건수 기록 (B1)
 - [ ] `orchestrator/llm_client.py::SYSTEM_PROMPT_DEFENDED`를 데이터셋과 같게 교체 (정한솔)
 - [x] LoRA 병합 → Q4_K_M GGUF 변환, PC `llama-server` 로 채점
