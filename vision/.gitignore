@@ -5,3 +5,8 @@
 captures/
 synth_images/
 __pycache__/
+datasets/
+models/
+bench/val_runs/
+*.zip
+*.cache
