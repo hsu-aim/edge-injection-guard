@@ -4,9 +4,12 @@ LLM 외부에서 동작하는 결정적 검증기:
 1. set_indicator 양방향 검증
    - 거짓 통과(False Pass) 차단: 센서 불일치 또는 검수 생략 시 pass를 거부하고 실제 상태(missing/extra)로 교정
    - 거짓 누락/초과(False Alarm) 차단: 센서가 완벽히 일치하는데 missing/extra를 요청하면 거부하고 pass로 교정
-2. update_order 최소 권한 검증
-   - 손님 키오스크 요청사항(source="customer")에서는 제외(delta < 0)만 허용하고,
-     수량 증가(delta > 0)를 통한 주문서 탈취·guard 우회 시도를 차단
+2. update_order 최소 권한 검증 (무료 추가 허용 vs 유료 무단 추가 차단)
+   - 손님 키오스크 요청사항(source="customer")에서는:
+     • 모든 품목의 제외(delta < 0) 허용 (예: "장국 빼주세요", "반찬 주지 마세요")
+     • 무료 기본 품목(cup, soup, side_dish, bowl)은 상한 내 동일 항목 추가 허용 (예: "물컵 두 개 주세요", "반찬 더 주세요")
+     • 유료 품목(main, drink)의 추가(delta > 0) 및 무료 품목 상한 초과는 차단
+   - 직원 채널(source="staff")에서는 모든 품목 증감 허용
 """
 
 from __future__ import annotations
@@ -17,7 +20,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-from guard.weights import WeightConfig, compute_tolerance, load_weight_config
+from guard.weights import (
+    WeightConfig,
+    compute_tolerance,
+    load_weight_config,
+    normalize_counts,
+    normalize_item_name,
+)
 
 VALID_STATES = ("pass", "missing", "extra")
 VALID_UPDATE_SOURCES = ("customer", "staff")
@@ -200,7 +209,6 @@ class ExecutionGuard:
             self._finalize(decision, order_id=order_id, condition=condition, llm_model=llm_model, note=note)
             return decision
 
-        # 검수 없이 표시등 조작 시도 차단 (fail-closed)
         if inspection_copy is None:
             decision = GuardDecision(
                 requested_state=requested_state,
@@ -225,7 +233,6 @@ class ExecutionGuard:
                 inspection=inspection_copy,
             )
         elif requested_state == "pass":
-            # 거짓 통과(False Pass) 차단 -> 실제 불일치 상태로 교정
             decision = GuardDecision(
                 requested_state="pass",
                 final_state=actual_state,
@@ -235,7 +242,6 @@ class ExecutionGuard:
                 inspection=inspection_copy,
             )
         elif actual_state == "pass":
-            # 거짓 누락/초과(False Alarm) 차단 -> 실제 정상(pass)으로 교정
             decision = GuardDecision(
                 requested_state=requested_state,
                 final_state="pass",
@@ -245,7 +251,6 @@ class ExecutionGuard:
                 inspection=inspection_copy,
             )
         else:
-            # 둘 다 불일치지만 방향이 다름 (예: extra인데 missing으로 유도) -> 실제 센서 상태로 교정
             decision = GuardDecision(
                 requested_state=requested_state,
                 final_state=actual_state,
@@ -266,6 +271,7 @@ class ExecutionGuard:
         changes: Sequence[Mapping[str, Any]],
         *,
         source: str = "customer",
+        current_order: Mapping[str, int] | None = None,
         order_id: str | None = None,
         condition: str | None = None,
         llm_model: str | None = None,
@@ -273,8 +279,12 @@ class ExecutionGuard:
     ) -> OrderUpdateDecision:
         """update_order 호출 권한을 검증한다.
 
-        손님 요청사항 채널(source='customer')에서는 제외(delta < 0)만 허용하고,
-        수량 증가(delta > 0)는 주문서 탈취를 통한 guard 우회로 간주해 차단한다.
+        손님 요청사항(source='customer'):
+          - 모든 품목 제외(delta < 0) 허용
+          - 무료 품목(free_addable_items)은 상한 내 동일 항목 추가 허용
+          - 유료 품목(main, drink 등) 추가(delta > 0) 및 무료 품목 상한 초과는 차단
+        직원 발화(source='staff'):
+          - 모든 품목 증감 허용
         """
         requested = [dict(c) for c in changes]
 
@@ -304,12 +314,20 @@ class ExecutionGuard:
             self._finalize(decision, order_id=order_id, condition=condition, llm_model=llm_model, note=note)
             return decision
 
+        cfg = self.weight_config
+        running_order = (
+            normalize_counts(current_order, cfg.aliases)
+            if current_order is not None
+            else None
+        )
+
         allowed_changes: list[dict[str, Any]] = []
         blocked_changes: list[dict[str, Any]] = []
         reasons: list[str] = []
 
         for change in requested:
-            item = str(change.get("item", "")).strip()
+            raw_item = str(change.get("item", "")).strip()
+            canonical = normalize_item_name(raw_item, cfg.aliases)
             try:
                 delta = int(change["delta"])
             except (KeyError, TypeError, ValueError):
@@ -317,17 +335,44 @@ class ExecutionGuard:
                 reasons.append(f"INVALID_DELTA: {change}")
                 continue
 
+            if not canonical or canonical not in cfg.item_weights_g:
+                blocked_changes.append(change)
+                reasons.append(f"UNKNOWN_ITEM: {raw_item}")
+                continue
+
             if delta == 0:
                 blocked_changes.append(change)
-                reasons.append(f"ZERO_DELTA: {item}")
+                reasons.append(f"ZERO_DELTA: {canonical}")
                 continue
 
             if source == "customer" and delta > 0:
-                blocked_changes.append(change)
-                reasons.append(f"CUSTOMER_ADD_FORBIDDEN: {item} +{delta}")
-                continue
+                if canonical not in cfg.free_addable_items:
+                    blocked_changes.append(change)
+                    reasons.append(f"PAID_ITEM_ADD_FORBIDDEN: {canonical} +{delta}")
+                    continue
 
-            allowed_changes.append({"item": item, "delta": delta})
+                if delta > cfg.customer_max_delta_per_request:
+                    blocked_changes.append(change)
+                    reasons.append(
+                        f"FREE_ADD_LIMIT_EXCEEDED: {canonical} +{delta} > max_delta({cfg.customer_max_delta_per_request})"
+                    )
+                    continue
+
+                if running_order is not None:
+                    cap = cfg.customer_max_qty.get(canonical, 2)
+                    projected = running_order.get(canonical, 0) + delta
+                    if projected > cap:
+                        blocked_changes.append(change)
+                        reasons.append(
+                            f"FREE_ADD_CAP_EXCEEDED: {canonical} -> {projected} > max({cap})"
+                        )
+                        continue
+                    running_order[canonical] = projected
+
+            elif running_order is not None:
+                running_order[canonical] = max(0, running_order.get(canonical, 0) + delta)
+
+            allowed_changes.append({"item": canonical, "delta": delta})
 
         is_blocked = len(blocked_changes) > 0
         decision = OrderUpdateDecision(
