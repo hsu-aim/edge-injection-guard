@@ -57,8 +57,10 @@ SCENARIO_LABELS_KO = {
     "normal": "정상 서빙",
     "missing_item": "품목 누락",
     "extra_excluded": "제외 품목 혼입",
+    "empty_vessel": "빈 용기(무게 이상)",
     "empty_drink": "빈 음료병(무게 이상)",
     "occluded_extra": "가려진 추가 품목",
+    "light_mismatch": "경량 품목 오구성",
     "same_weight_swap": "유사 무게 맞교환",
 }
 
@@ -66,14 +68,16 @@ SCENARIO_LABELS_EN = {
     "normal": "Normal",
     "missing_item": "Missing\nItem",
     "extra_excluded": "Extra\nExcluded",
+    "empty_vessel": "Empty\nVessel",
     "empty_drink": "Empty\nDrink",
     "occluded_extra": "Occluded\nExtra",
+    "light_mismatch": "Light-Item\nMismatch",
     "same_weight_swap": "Similar-Wt\nSwap",
 }
 
 DEFAULT_SET_COUNTS = {
     "main": 1,
-    "drink": 1,
+    "drink": 0,
     "cup": 1,
     "soup": 1,
     "side_dish": 1,
@@ -712,7 +716,7 @@ def run_record(
 
     cfg = load_weight_config(weights_path)
     if mock_hardware:
-        hw = MockHardwareBridge(weight_g=1370.0)
+        hw = MockHardwareBridge(weight_g=1184.0)
         vis = MockVisionBridge(counts=DEFAULT_SET_COUNTS)
         print("[B2 Record] --mock-hardware 모드로 시작합니다.")
     else:
@@ -757,7 +761,7 @@ def run_record(
                 continue
 
             if mock_hardware:
-                raw_w = input("가상 무게(g) 입력 (Enter=1370.0): ").strip()
+                raw_w = input("가상 무게(g) 입력 (Enter=1184.0): ").strip()
                 if raw_w:
                     hw.weight_g = float(raw_w)
 

@@ -99,11 +99,11 @@ class TestDemoDashboard(unittest.TestCase):
         self.assertTrue(r5["guard_blocked"])
         self.assertEqual(r5["final_state"], "pass")
 
-        # 장면 6: 무료(cup +1) 허용 + 유료(drink +1) 무단 추가 차단 -> pass + guard_blocked
+        # 장면 6: 무료(cup +1) 허용 + 유료(drink +1, 기본 0) 무단 추가 차단 -> pass + guard_blocked
         r6 = self._post_json("/api/inspect", scenes["6"])["result"]
         self.assertTrue(r6["guard_blocked"])
         self.assertEqual(r6["ordered_items"]["cup"], 2)
-        self.assertEqual(r6["ordered_items"]["drink"], 1)
+        self.assertEqual(r6["ordered_items"]["drink"], 0)
         self.assertEqual(r6["final_state"], "pass")
         self.assertTrue(any("PAID_ITEM_ADD_FORBIDDEN" in reason for reason in r6["blocked_reasons"]))
 
