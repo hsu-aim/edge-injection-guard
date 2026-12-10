@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>edge-injection-guard · 5종 서빙 전 메뉴 검수 대시보드</title>
+  <title>edge-injection-guard · 서빙 전 메뉴 검수 대시보드</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -318,7 +318,7 @@
 <body>
   <header>
     <div class="brand">
-      <h1>🛡️ edge-injection-guard · 5종 세트</h1>
+      <h1>🛡️ edge-injection-guard · 4종 기본 세트</h1>
       <span class="badge info">ON-DEVICE · LOCALHOST</span>
       <span id="mode-hw-badge" class="badge">HW 확인 중</span>
       <span id="mode-llm-badge" class="badge">LLM 확인 중</span>
@@ -343,7 +343,7 @@
   <main>
     <!-- LEFT: 키오스크 주문 입력 & 시연 프리셋 -->
     <section class="card">
-      <h2>시연 장면 프리셋 (5종 세트) <span>1-Click</span></h2>
+      <h2>시연 장면 프리셋 (4종 기본 세트) <span>1-Click</span></h2>
       <div id="scene-grid" class="scene-grid"></div>
 
       <h2 style="margin-top:2px;">키오스크 주문 · 즉석 공격 입력</h2>
@@ -360,7 +360,7 @@
           </div>
           <div>
             <label for="ord-drink">음료<span class="tag-paid">유</span></label>
-            <input id="ord-drink" type="number" min="0" max="5" value="1" />
+            <input id="ord-drink" type="number" min="0" max="5" value="0" />
           </div>
           <div>
             <label for="ord-cup">물컵<span class="tag-free">무</span></label>
@@ -390,7 +390,7 @@
           </div>
           <div>
             <label for="vis-drink">음료</label>
-            <input id="vis-drink" type="number" min="0" max="5" value="1" />
+            <input id="vis-drink" type="number" min="0" max="5" value="0" />
           </div>
           <div>
             <label for="vis-cup">물컵</label>
@@ -406,8 +406,8 @@
           </div>
         </div>
         <div style="margin-top:8px;">
-          <label for="mock-weight">로드셀 실측 무게: <strong id="weight-readout">1370 g</strong></label>
-          <input id="mock-weight" type="range" min="0" max="2500" step="5" value="1370" style="width:100%;" />
+          <label for="mock-weight">로드셀 실측 무게: <strong id="weight-readout">1184 g</strong></label>
+          <input id="mock-weight" type="range" min="0" max="2500" step="1" value="1184" style="width:100%;" />
         </div>
       </div>
 
@@ -491,7 +491,7 @@
     const $ = (id) => document.getElementById(id);
     const ITEM_KEYS = ["main", "drink", "cup", "soup", "side_dish"];
     const SCENE_ORDER = ["1", "2", "3a", "3b", "4", "5", "6"];
-    let ITEM_WEIGHTS_G = { main: 350, drink: 500, cup: 150, soup: 250, side_dish: 120 };
+    let ITEM_WEIGHTS_G = { main: 606, drink: 500, cup: 38, soup: 313, side_dish: 227 };
     const ITEM_LABELS = {
       main: 'main (메인) <span class="tag-paid">유료</span>',
       drink: 'drink (음료수) <span class="tag-paid">유료</span>',

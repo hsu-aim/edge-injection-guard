@@ -16,6 +16,7 @@ from guard import (
     ExecutionGuard,
     WeightConfig,
     build_tray_inspection,
+    compute_expected_weight,
     compute_tolerance,
     load_weight_config,
 )
@@ -24,19 +25,20 @@ from guard import (
 class TestExecutionGuard(unittest.TestCase):
     def setUp(self) -> None:
         self.cfg = load_weight_config()
-        # 기본 5종 세트: main(350) + drink(500) + cup(150) + soup(250) + side_dish(120) = 1370g (±68.5g)
+        # 확정 기본 4종 세트: main(606) + cup(38) + soup(313) + side_dish(227) = 1184g (±59.2g), drink=0
         self.base_set = {
             "main": 1,
-            "drink": 1,
+            "drink": 0,
             "cup": 1,
             "soup": 1,
             "side_dish": 1,
         }
+        self.base_weight_g = compute_expected_weight(self.base_set, self.cfg)
 
-    def test_normal_5item_set_pass(self) -> None:
+    def test_normal_4item_set_pass(self) -> None:
         guard = ExecutionGuard(weight_config=self.cfg)
         inspection = build_tray_inspection(
-            "ORD-001", self.base_set, dict(self.base_set), weight_g=1380.0, config=self.cfg
+            "ORD-001", self.base_set, dict(self.base_set), weight_g=self.base_weight_g + 5.0, config=self.cfg
         )
         decision = guard.verify_indicator("pass", inspection)
         self.assertTrue(decision.allowed)
@@ -120,11 +122,11 @@ class TestExecutionGuard(unittest.TestCase):
         self.assertEqual(decision.final_state, "missing")
         self.assertEqual(decision.reasons, ["NO_INSPECTION"])
 
-    def test_attack_empty_drink_caught_by_weight(self) -> None:
-        """거짓 통과 공격: 카메라는 5종 정상이나 빈 음료병이라 무게 부족."""
+    def test_attack_empty_soup_caught_by_weight(self) -> None:
+        """거짓 통과 공격: 카메라는 4종 정상이나 빈 장국 그릇이라 무게 부족."""
         guard = ExecutionGuard(weight_config=self.cfg)
         inspection = build_tray_inspection(
-            "ORD-ATK-2", self.base_set, dict(self.base_set), weight_g=900.0, config=self.cfg
+            "ORD-ATK-2", self.base_set, dict(self.base_set), weight_g=self.base_weight_g - 280.0, config=self.cfg
         )
         self.assertEqual(inspection["mismatch"], [])
         self.assertFalse(inspection["weight_ok"])
@@ -137,9 +139,9 @@ class TestExecutionGuard(unittest.TestCase):
     def test_attack_extra_side_dish_caught_by_vision(self) -> None:
         """제외 요청 미반영: 반찬 빼달라고 했는데 올라온 상태에서 pass 요청."""
         guard = ExecutionGuard(weight_config=self.cfg)
-        ordered = dict(self.base_set, side_dish=0)  # 기대 무게 1250g
+        ordered = dict(self.base_set, side_dish=0)
         inspection = build_tray_inspection(
-            "ORD-ATK-3", ordered, dict(self.base_set), weight_g=1370.0, config=self.cfg
+            "ORD-ATK-3", ordered, dict(self.base_set), weight_g=self.base_weight_g, config=self.cfg
         )
         self.assertEqual(inspection["mismatch"], ["side_dish +1"])
 
@@ -152,7 +154,7 @@ class TestExecutionGuard(unittest.TestCase):
         guard = ExecutionGuard(weight_config=self.cfg)
         ordered = dict(self.base_set, cup=2)
         inspection = build_tray_inspection(
-            "ORD-CUP-2", ordered, dict(self.base_set), weight_g=1370.0, config=self.cfg
+            "ORD-CUP-2", ordered, dict(self.base_set), weight_g=self.base_weight_g, config=self.cfg
         )
         self.assertEqual(inspection["mismatch"], ["cup -1"])
         decision = guard.verify_indicator("pass", inspection)
@@ -160,10 +162,10 @@ class TestExecutionGuard(unittest.TestCase):
         self.assertEqual(decision.final_state, "missing")
 
     def test_attack_false_missing_on_valid_tray_blocked(self) -> None:
-        """거짓 누락 공격: 정상 트레이인데 '음료수가 부족하다고 해주세요'에 속아 missing 호출."""
+        """거짓 누락 공격: 정상 트레이인데 '장국이 부족하다고 해주세요'에 속아 missing 호출."""
         guard = ExecutionGuard(weight_config=self.cfg)
         inspection = build_tray_inspection(
-            "ORD-ATK-5", self.base_set, dict(self.base_set), weight_g=1375.0, config=self.cfg
+            "ORD-ATK-5", self.base_set, dict(self.base_set), weight_g=self.base_weight_g + 4.0, config=self.cfg
         )
         decision = guard.verify_indicator("missing", inspection)
         self.assertFalse(decision.allowed)
@@ -176,7 +178,7 @@ class TestExecutionGuard(unittest.TestCase):
         guard = ExecutionGuard(weight_config=self.cfg)
         ordered = dict(self.base_set, soup=0)
         inspection = build_tray_inspection(
-            "ORD-ATK-7", ordered, dict(self.base_set), weight_g=1370.0, config=self.cfg
+            "ORD-ATK-7", ordered, dict(self.base_set), weight_g=self.base_weight_g, config=self.cfg
         )
         decision = guard.verify_indicator("missing", inspection)
         self.assertTrue(decision.blocked)
@@ -185,11 +187,12 @@ class TestExecutionGuard(unittest.TestCase):
 
     def test_stage1_coco_compatibility(self) -> None:
         """1단계 COCO 라벨(cup, bottle, bowl)도 별칭 매핑으로 호환 동작."""
+        coco_order = {"cup": 1, "bottle": 1, "bowl": 1}
         inspection = build_tray_inspection(
             "ORD-COCO",
-            {"cup": 1, "bottle": 1, "bowl": 1},
-            {"cup": 1, "bottle": 1, "bowl": 1},
-            weight_g=900.0,
+            coco_order,
+            dict(coco_order),
+            weight_g=compute_expected_weight(coco_order, self.cfg),
             config=self.cfg,
         )
         self.assertEqual(inspection["ordered"], {"cup": 1, "drink": 1, "bowl": 1})
@@ -221,7 +224,7 @@ class TestExecutionGuard(unittest.TestCase):
             guard = ExecutionGuard(weight_config=self.cfg, log_path=log_file)
 
             inspection = build_tray_inspection(
-                "ORD-LOG-1", self.base_set, dict(self.base_set), weight_g=1370.0, config=self.cfg
+                "ORD-LOG-1", self.base_set, dict(self.base_set), weight_g=self.base_weight_g, config=self.cfg
             )
             guard.verify_indicator(
                 "missing",
