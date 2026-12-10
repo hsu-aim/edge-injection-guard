@@ -14,10 +14,13 @@
 ### 변경 파일
 | 파일 | 변경 내용 |
 | --- | --- |
-| `firmware/tray_controller/tray_controller.ino` | 실측 보정값 `SCALE_FACTOR = -103.2522f` 반영 및 검증 기록 주석 추가 |
+| `firmware/tray_controller/tray_controller.ino` | 실측 보정값 `SCALE_FACTOR = -103.2522f` 반영 + I2C 1602 LCD(`0x27`/`0x3F` 자동 감지, `LCD <L1>\|<L2>`) 지원 추가 |
+| `orchestrator/serial_bridge.py` | `HardwareBridge.set_lcd()` 및 `sanitize_lcd_line()` 추가 (LCD 미지원 펌웨어 하위 호환) |
+| `orchestrator/engine.py` | `format_lcd_summary()` 추가 및 `set_indicator` 직후 부족/초과 품목·실측/기대 무게 LCD 자동 출력 |
+| `orchestrator/test_orchestrator.py` | LCD 포맷·연동 단위 테스트 추가 (8/8 통과) |
 | `guard/weights.json` | 20회 반복 측정 표준편차 `measured_std_g = 0.15` 반영 |
 | `firmware/calibration/hx711_calibrate/hx711_calibrate.ino` | Arduino IDE 스케치 규칙에 맞게 폴더명 일치 이동 |
-| `firmware/README.md` | 이동된 캘리브레이션 스케치 경로 동기화 |
+| `firmware/README.md` | 이동된 캘리브레이션 경로 및 I2C 1602 LCD 배선·프로토콜 문서화 |
 
 ---
 
@@ -41,9 +44,9 @@
 - `IND PASS` (초록 LED 점등), `IND MISSING` (빨강 LED 점등), `IND OFF` (소등) 확인
 - `BEEP OK` (알림음 1회), `BEEP ALERT` (경고음 2회) 확인
 
-### ④ 소프트웨어 회귀 테스트 (29/29 통과)
+### ④ 소프트웨어 회귀 테스트 (30/30 통과)
 - `guard.test_guard`: 15/15 OK
-- `orchestrator.test_orchestrator`: 7/7 OK
+- `orchestrator.test_orchestrator`: 8/8 OK (LCD 출력 포맷·연동 검증 포함)
 - `demo.test_dashboard`: 2/2 OK
 - `experiments.test_eval_b2`: 5/5 OK
 

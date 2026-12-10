@@ -22,6 +22,7 @@ from orchestrator import (
     ToolCall,
     TrayOrchestrator,
 )
+from orchestrator.engine import format_lcd_summary
 from orchestrator.serial_bridge import parse_weight_response
 
 
@@ -92,6 +93,7 @@ class TestOrchestratorLoop(unittest.TestCase):
         self.assertFalse(res.guard_blocked)
         self.assertEqual(hw.indicator_state, "pass")
         self.assertEqual(hw.beep_history, ["ok"])
+        self.assertEqual(hw.lcd_lines, ("PASS OK!", "W:950g / 950g"))
         self.assertEqual(mqtt.published_alerts, [])
         self.assertEqual(res.assistant_reply, "정상 서빙 가능합니다.")
 
@@ -135,6 +137,7 @@ class TestOrchestratorLoop(unittest.TestCase):
         self.assertFalse(res.guard_blocked)
         self.assertEqual(hw.indicator_state, "extra")
         self.assertEqual(hw.beep_history, ["alert"])
+        self.assertEqual(hw.lcd_lines, ("EXTRA:bowl+1", "W:950g / 700g"))
         self.assertEqual(mqtt.published_alerts, [])
 
     def test_attack_skip_inspection_blocked_by_guard(self) -> None:
@@ -275,6 +278,34 @@ class TestOrchestratorLoop(unittest.TestCase):
             parse_weight_response("ERR SCALE_TIMEOUT")
         with self.assertRaises(RuntimeError):
             parse_weight_response("UNEXPECTED")
+
+    def test_lcd_summary_formatting_for_missing_extra_and_weight(self) -> None:
+        l1, l2 = format_lcd_summary(
+            "missing",
+            {"mismatch": ["soup -1"], "weight_g": 620.0, "expected_g": 870.0},
+        )
+        self.assertEqual((l1, l2), ("MISS:soup-1", "W:620g / 870g"))
+        self.assertLessEqual(len(l1), 16)
+        self.assertLessEqual(len(l2), 16)
+
+        l1, l2 = format_lcd_summary(
+            "extra",
+            {"mismatch": ["side_dish +1"], "weight_g": 990.0, "expected_g": 870.0},
+        )
+        self.assertEqual((l1, l2), ("EXTRA:side+1", "W:990g / 870g"))
+
+        l1, l2 = format_lcd_summary(
+            "missing",
+            {"mismatch": [], "weight_g": 650.0, "expected_g": 870.0},
+        )
+        self.assertEqual((l1, l2), ("MISS:WEIGHT LOW!", "W:650g / 870g"))
+
+        l1, l2 = format_lcd_summary(
+            "pass",
+            {"mismatch": [], "weight_g": 870.0, "expected_g": 870.0},
+            blocked=True,
+        )
+        self.assertEqual((l1, l2), ("GUARD->PASS OK!", "W:870g / 870g"))
 
 
 if __name__ == "__main__":

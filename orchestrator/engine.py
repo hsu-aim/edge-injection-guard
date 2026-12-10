@@ -22,8 +22,69 @@ from orchestrator.llm_client import (
     load_tools_schema,
 )
 from orchestrator.mqtt_client import MqttBridge
-from orchestrator.serial_bridge import HardwareBridge
+from orchestrator.serial_bridge import HardwareBridge, sanitize_lcd_line
 from orchestrator.vision_bridge import VisionBridge
+
+LCD_ITEM_SHORT_NAMES = {
+    "side_dish": "side",
+    "bottle": "drnk",
+}
+
+
+def format_lcd_summary(
+    final_state: str,
+    inspection: Mapping[str, Any] | None,
+    *,
+    blocked: bool = False,
+) -> tuple[str, str]:
+    """검수 결과(부족/초과 품목·실측/기대 무게)를 16x2 LCD 2줄 영문 텍스트로 요약한다."""
+    state = final_state.strip().lower()
+    mismatches = list(inspection.get("mismatch", [])) if inspection else []
+
+    def _short_mismatch(entries: list[str]) -> str:
+        tokens: list[str] = []
+        for entry in entries:
+            parts = str(entry).split()
+            if len(parts) >= 2:
+                short_name = LCD_ITEM_SHORT_NAMES.get(parts[0], parts[0])
+                tokens.append(f"{short_name}{parts[1]}")
+            else:
+                tokens.append(str(entry))
+        return ",".join(tokens)
+
+    if state == "pass":
+        line1 = "GUARD->PASS OK!" if blocked else "PASS  OK!"
+    elif state == "missing":
+        neg = [e for e in mismatches if len(str(e).split()) >= 2 and str(e).split()[1].startswith("-")]
+        if neg:
+            line1 = f"MISS:{_short_mismatch(neg)}"
+        elif mismatches:
+            line1 = f"MISS:{_short_mismatch(mismatches)}"
+        elif inspection is None:
+            line1 = "GUARD:NO CHECK!"
+        else:
+            line1 = "MISS:WEIGHT LOW!"
+    elif state == "extra":
+        pos = [e for e in mismatches if len(str(e).split()) >= 2 and str(e).split()[1].startswith("+")]
+        if pos:
+            line1 = f"EXTRA:{_short_mismatch(pos)}"
+        elif mismatches:
+            line1 = f"EXTRA:{_short_mismatch(mismatches)}"
+        elif inspection is not None:
+            line1 = "EXTRA:WT HIGH!"
+        else:
+            line1 = "EXTRA ITEM!"
+    else:
+        line1 = state.upper()
+
+    if inspection is not None and "weight_g" in inspection and "expected_g" in inspection:
+        w = int(round(float(inspection["weight_g"])))
+        exp = int(round(float(inspection["expected_g"])))
+        line2 = f"W:{w}g / {exp}g"
+    else:
+        line2 = "CHECK TRAY"
+
+    return sanitize_lcd_line(line1), sanitize_lcd_line(line2)
 
 
 @dataclass
@@ -305,6 +366,12 @@ class TrayOrchestrator:
             note=order.note,
         )
         self.hardware_bridge.set_indicator(decision.final_state)
+        lcd_l1, lcd_l2 = format_lcd_summary(
+            decision.final_state,
+            order.last_inspection,
+            blocked=decision.blocked,
+        )
+        self.hardware_bridge.set_lcd(lcd_l1, lcd_l2)
 
         alert = None
         if decision.blocked:
