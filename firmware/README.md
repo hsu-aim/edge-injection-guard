@@ -4,7 +4,7 @@
 
 ## 폴더 구성
 
-- `calibration/hx711_calibrate.ino`: 빈 트레이 영점, `SCALE_FACTOR` 산출, 20회 반복 측정 표준편차(`std_g`, `3*std_g`) 확인
+- `calibration/hx711_calibrate/hx711_calibrate.ino`: 빈 트레이 영점, `SCALE_FACTOR` 산출, 20회 반복 측정 표준편차(`std_g`, `3*std_g`) 확인
 - `tray_controller/tray_controller.ino`: Jetson 연동용 본 펌웨어
 
 ## 핀 배치
@@ -19,12 +19,13 @@
 | 빨강 LED | `D6` (220 Ω 직렬 저항) |
 | 초록 LED | `D7` (220 Ω 직렬 저항) |
 | 피에조 부저 | `D8` |
+| I2C 1602 LCD (`HW-61`) | `SDA=A4`, `SCL=A5`, `VCC=5V`, `GND=GND` (`0x27`/`0x3F` 자동 감지) |
 
-필요 라이브러리: Arduino Library Manager에서 `HX711` (Bogdan Necula) 설치.
+필요 라이브러리: Arduino Library Manager에서 `HX711` (Bogdan Necula), `LiquidCrystal I2C` (Frank de Brabander) 설치.
 
 ## 1단계: 로드셀 보정 절차
 
-1. `calibration/hx711_calibrate.ino`를 Arduino에 업로드하고 시리얼 모니터(`115200`, Newline)를 엽니다.
+1. `calibration/hx711_calibrate/hx711_calibrate.ino`를 Arduino에 업로드하고 시리얼 모니터(`115200`, Newline)를 엽니다.
 2. 빈 트레이를 올리고 `t` 입력 → 영점 설정.
 3. 무게를 아는 물건(예: 500 g 생수)을 올리고 `c 500` 입력 → 출력된 `SCALE_FACTOR` 기록.
 4. `s 20` 입력 → 20회 반복 측정의 `mean_g`, `std_g`, `3*std_g` 기록.
@@ -43,5 +44,7 @@
 | `IND OFF` | `OK IND OFF` | LED 모두 OFF |
 | `BEEP OK` | `OK BEEP OK` | 정상 알림음 1회 |
 | `BEEP ALERT` | `OK BEEP ALERT` | 경고음 2회 |
-| `STATUS` | `STATUS READY=<0\|1> SCALE_FACTOR=<val>` | 센서 상태 확인 |
+| `LCD <L1>\|<L2>` | `OK LCD` | I2C 16×2 LCD에 2줄 영문 출력 (부족/초과 품목·무게 표시) |
+| `LCD CLEAR` | `OK LCD` | LCD 화면 비우기 |
+| `STATUS` | `STATUS READY=<0\|1> SCALE_FACTOR=<val> LCD=<0\|0x27\|0x3F>` | 센서·LCD 연결 상태 확인 |
 | *(버튼 눌림)* | `EVENT CHECK_PRESSED` | 물리 CHECK 버튼 입력 알림 |

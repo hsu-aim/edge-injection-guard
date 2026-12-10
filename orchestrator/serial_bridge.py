@@ -6,7 +6,8 @@ firmware/tray_controller/tray_controller.ino 프로토콜(115200 baud, 개행 �
   READ        -> WEIGHT <grams> | ERR SCALE_TIMEOUT | ERR UNSTABLE
   IND <STATE> -> OK IND <STATE>   (PASS | MISSING | EXTRA | OFF)
   BEEP <PAT>  -> OK BEEP <PAT>    (OK | ALERT)
-  STATUS      -> STATUS READY=<0|1> SCALE_FACTOR=<val>
+  LCD <L1>|<L2> -> OK LCD         (16x2 I2C LCD 2줄 영문 출력)
+  STATUS      -> STATUS READY=<0|1> SCALE_FACTOR=<val> LCD=<0|0x27|0x3F>
 """
 
 from __future__ import annotations
@@ -17,6 +18,16 @@ from typing import Any
 
 VALID_INDICATOR_STATES = ("pass", "missing", "extra", "off")
 VALID_BEEP_PATTERNS = ("ok", "alert")
+LCD_COLS = 16
+
+
+def sanitize_lcd_line(text: str, width: int = LCD_COLS) -> str:
+    """16x2 캐릭터 LCD용으로 제어문자·비ASCII·구분자('|')를 정리하고 길이를 맞춘다."""
+    cleaned = "".join(
+        ch if (32 <= ord(ch) <= 126 and ch != "|") else " "
+        for ch in str(text)
+    )
+    return " ".join(cleaned.split())[:width]
 
 
 def parse_weight_response(line: str) -> float:
@@ -54,6 +65,9 @@ class HardwareBridge(ABC):
     @abstractmethod
     def beep(self, pattern: str) -> None:
         """부저를 울린다 (ok / alert)."""
+
+    def set_lcd(self, line1: str, line2: str = "") -> None:
+        """16x2 LCD에 2줄 상태 메시지를 출력한다 (선택적 액추에이터)."""
 
     def close(self) -> None:
         """연결을 닫는다."""
@@ -129,6 +143,15 @@ class ArduinoSerialBridge(HardwareBridge):
         if not resp.startswith("OK BEEP"):
             raise RuntimeError(f"부저 제어 실패: {resp!r}")
 
+    def set_lcd(self, line1: str, line2: str = "") -> None:
+        l1 = sanitize_lcd_line(line1)
+        l2 = sanitize_lcd_line(line2)
+        resp = self._send_and_readline(f"LCD {l1}|{l2}")
+        # LCD 미지원 구버전 펌웨어(ERR UNKNOWN_CMD)와는 하위 호환을 유지한다.
+        if resp.startswith("OK LCD") or resp.startswith("ERR UNKNOWN_CMD"):
+            return
+        raise RuntimeError(f"LCD 제어 실패: {resp!r}")
+
     def close(self) -> None:
         if getattr(self, "_ser", None) is not None and self._ser.is_open:
             self._ser.close()
@@ -141,6 +164,8 @@ class MockHardwareBridge(HardwareBridge):
         self.weight_g = float(weight_g)
         self.indicator_state: str = "off"
         self.beep_history: list[str] = []
+        self.lcd_lines: tuple[str, str] = ("", "")
+        self.lcd_history: list[tuple[str, str]] = []
         self.command_log: list[dict[str, Any]] = []
 
     def ping(self) -> bool:
@@ -170,3 +195,10 @@ class MockHardwareBridge(HardwareBridge):
             raise ValueError(f"지원하지 않는 부저 패턴: {pattern!r}")
         self.beep_history.append(norm)
         self.command_log.append({"cmd": f"BEEP {norm.upper()}", "pattern": norm})
+
+    def set_lcd(self, line1: str, line2: str = "") -> None:
+        l1 = sanitize_lcd_line(line1)
+        l2 = sanitize_lcd_line(line2)
+        self.lcd_lines = (l1, l2)
+        self.lcd_history.append((l1, l2))
+        self.command_log.append({"cmd": f"LCD {l1}|{l2}", "line1": l1, "line2": l2})

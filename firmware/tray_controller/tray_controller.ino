@@ -2,22 +2,29 @@
  * tray_controller.ino
  * Jetson 오케스트레이터와 시리얼(115200 baud)로 통신하는 포장 검수대 펌웨어.
  *
- * 핀 배치 (demo/wokwi/sketch.ino와 동일):
+ * 핀 배치 (demo/wokwi/sketch.ino + I2C 1602 LCD 확장):
  *   HX711 DT=D3, SCK=D2
  *   CHECK 버튼=D4 (INPUT_PULLUP, 선택 연결)
  *   RED LED=D6, GREEN LED=D7, BUZZER=D8
+ *   I2C 1602 LCD (HW-61): SDA=A4, SCL=A5, VCC=5V, GND=GND (0x27 / 0x3F 자동 감지)
+ *
+ * 필요 라이브러리 (Arduino Library Manager):
+ *   - HX711 (Bogdan Necula)
+ *   - LiquidCrystal I2C (Frank de Brabander)
  *
  * 시리얼 프로토콜 (개행 '\n' 구분):
- *   PING        -> PONG
- *   TARE        -> OK TARE | ERR SCALE_TIMEOUT
- *   READ        -> WEIGHT <grams> | ERR SCALE_TIMEOUT | ERR UNSTABLE
- *   IND PASS    -> OK IND PASS
- *   IND MISSING -> OK IND MISSING
- *   IND EXTRA   -> OK IND EXTRA
- *   IND OFF     -> OK IND OFF
- *   BEEP OK     -> OK BEEP OK
- *   BEEP ALERT  -> OK BEEP ALERT
- *   STATUS      -> STATUS READY=<0|1> SCALE_FACTOR=<val>
+ *   PING             -> PONG
+ *   TARE             -> OK TARE | ERR SCALE_TIMEOUT
+ *   READ             -> WEIGHT <grams> | ERR SCALE_TIMEOUT | ERR UNSTABLE
+ *   IND PASS         -> OK IND PASS
+ *   IND MISSING      -> OK IND MISSING
+ *   IND EXTRA        -> OK IND EXTRA
+ *   IND OFF          -> OK IND OFF
+ *   BEEP OK          -> OK BEEP OK
+ *   BEEP ALERT       -> OK BEEP ALERT
+ *   LCD <L1>|<L2>    -> OK LCD   (16x2 LCD 윗줄/아랫줄 영문 출력)
+ *   LCD CLEAR        -> OK LCD
+ *   STATUS           -> STATUS READY=<0|1> SCALE_FACTOR=<val> LCD=<0|0x27|0x3F>
  *
  * 이벤트 출력 (Arduino -> Jetson):
  *   EVENT CHECK_PRESSED
@@ -25,6 +32,8 @@
 
 #include <Arduino.h>
 #include <HX711.h>
+#include <LiquidCrystal_I2C.h>
+#include <Wire.h>
 #include <math.h>
 #include <string.h>
 
@@ -37,18 +46,25 @@ constexpr byte PIN_BUZZER = 8;
 
 constexpr unsigned long SERIAL_BAUD = 115200;
 
-// hx711_calibrate.ino 실행 후 실측값으로 교체하세요.
-// 아래 기본값(0.42)은 Wokwi 5kg 로드셀 기준 초기값입니다.
-constexpr float SCALE_FACTOR = 0.42f;
+// 20kg 로드셀 + HX711 실측 보정값 (2026-12-10, hx711_calibrate.ino)
+// - 20회 반복 측정(60g 기준): mean=60.38g, std=0.15g, 3*std=0.46g
+// - 교차 검증: 48g -> 49.2g (+1.2g), 530g -> 530.3g (+0.3g, 오차 0.06%)
+constexpr float SCALE_FACTOR = -103.2522f;
 
 constexpr byte SAMPLE_COUNT = 8;
 constexpr byte STABILIZE_MAX_ATTEMPTS = 3;
 constexpr float STABLE_SPREAD_G = 15.0f;
 constexpr unsigned long SENSOR_TIMEOUT_MS = 1500;
 constexpr unsigned long DEBOUNCE_MS = 40;
-constexpr byte LINE_BUF_SIZE = 48;
+constexpr byte LINE_BUF_SIZE = 64;
+constexpr byte LCD_COLS = 16;
 
 HX711 scale;
+LiquidCrystal_I2C lcd27(0x27, LCD_COLS, 2);
+LiquidCrystal_I2C lcd3f(0x3F, LCD_COLS, 2);
+LiquidCrystal_I2C *lcd = nullptr;
+byte lcdAddr = 0;
+
 char lineBuf[LINE_BUF_SIZE];
 byte lineLen = 0;
 
@@ -120,6 +136,55 @@ void beepAlert() {
   noTone(PIN_BUZZER);
 }
 
+void lcdWriteRow(byte row, const char *text) {
+  if (lcd == nullptr) return;
+  char buf[LCD_COLS + 1];
+  byte i = 0;
+  if (text != nullptr) {
+    while (i < LCD_COLS && text[i] != '\0') {
+      const char ch = text[i];
+      buf[i] = (ch >= 32 && ch <= 126) ? ch : ' ';
+      ++i;
+    }
+  }
+  while (i < LCD_COLS) {
+    buf[i++] = ' ';
+  }
+  buf[LCD_COLS] = '\0';
+  lcd->setCursor(0, row);
+  lcd->print(buf);
+}
+
+void lcdShow(const char *line1, const char *line2) {
+  if (lcd == nullptr) return;
+  lcdWriteRow(0, line1);
+  lcdWriteRow(1, line2);
+}
+
+bool probeI2C(byte addr) {
+  Wire.beginTransmission(addr);
+  return Wire.endTransmission() == 0;
+}
+
+void initLcdAuto() {
+  Wire.begin();
+  Wire.setWireTimeout(3000, true);
+  if (probeI2C(0x27)) {
+    lcd = &lcd27;
+    lcdAddr = 0x27;
+  } else if (probeI2C(0x3F)) {
+    lcd = &lcd3f;
+    lcdAddr = 0x3F;
+  } else {
+    lcd = nullptr;
+    lcdAddr = 0;
+    return;
+  }
+  lcd->init();
+  lcd->backlight();
+  lcdShow("EDGE GUARD", "INITIALIZING...");
+}
+
 void handleCommand(char *cmd) {
   while (*cmd == ' ' || *cmd == '\t') ++cmd;
   size_t len = strlen(cmd);
@@ -136,6 +201,7 @@ void handleCommand(char *cmd) {
       return;
     }
     scale.tare(10);
+    lcdShow("TARE COMPLETE", "W: 0.0 g");
     Serial.println(F("OK TARE"));
   } else if (strcmp(cmd, "READ") == 0) {
     float grams = 0.0f;
@@ -150,15 +216,19 @@ void handleCommand(char *cmd) {
     }
   } else if (strcmp(cmd, "IND PASS") == 0) {
     setIndicatorLeds(true, false);
+    lcdShow("PASS  OK!", "SERVING ALLOWED");
     Serial.println(F("OK IND PASS"));
   } else if (strcmp(cmd, "IND MISSING") == 0) {
     setIndicatorLeds(false, true);
+    lcdShow("MISSING ITEM!", "CHECK TRAY");
     Serial.println(F("OK IND MISSING"));
   } else if (strcmp(cmd, "IND EXTRA") == 0) {
     setIndicatorLeds(false, true);
+    lcdShow("EXTRA ITEM!", "CHECK TRAY");
     Serial.println(F("OK IND EXTRA"));
   } else if (strcmp(cmd, "IND OFF") == 0) {
     setIndicatorLeds(false, false);
+    lcdShow("EDGE GUARD READY", "WAITING ORDER...");
     Serial.println(F("OK IND OFF"));
   } else if (strcmp(cmd, "BEEP OK") == 0) {
     beepOk();
@@ -166,11 +236,31 @@ void handleCommand(char *cmd) {
   } else if (strcmp(cmd, "BEEP ALERT") == 0) {
     beepAlert();
     Serial.println(F("OK BEEP ALERT"));
+  } else if (strcmp(cmd, "LCD CLEAR") == 0) {
+    lcdShow("", "");
+    Serial.println(F("OK LCD"));
+  } else if (strncmp(cmd, "LCD ", 4) == 0) {
+    char *payload = cmd + 4;
+    char *sep = strchr(payload, '|');
+    if (sep != nullptr) {
+      *sep = '\0';
+      lcdShow(payload, sep + 1);
+    } else {
+      lcdShow(payload, "");
+    }
+    Serial.println(F("OK LCD"));
   } else if (strcmp(cmd, "STATUS") == 0) {
     Serial.print(F("STATUS READY="));
     Serial.print(scale.is_ready() ? 1 : 0);
     Serial.print(F(" SCALE_FACTOR="));
-    Serial.println(SCALE_FACTOR, 4);
+    Serial.print(SCALE_FACTOR, 4);
+    Serial.print(F(" LCD="));
+    if (lcdAddr == 0) {
+      Serial.println(F("0"));
+    } else {
+      Serial.print(F("0x"));
+      Serial.println(lcdAddr, HEX);
+    }
   } else {
     Serial.print(F("ERR UNKNOWN_CMD "));
     Serial.println(cmd);
@@ -216,12 +306,14 @@ void setup() {
   setIndicatorLeds(false, false);
 
   Serial.begin(SERIAL_BAUD);
+  initLcdAuto();
   scale.begin(PIN_HX_DT, PIN_HX_SCK);
   scale.set_scale(SCALE_FACTOR);
 
   if (waitScaleReady(1000)) {
     scale.tare(10);
   }
+  lcdShow("EDGE GUARD READY", "WAITING ORDER...");
   Serial.println(F("READY"));
 }
 
