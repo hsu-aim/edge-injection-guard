@@ -22,15 +22,19 @@ class CameraVisionBridge(VisionBridge):
         *,
         camera: int = 0,
         image_path: str | None = None,
-        conf: float = 0.4,
+        conf: float = 0.20,
+        frames: int = 7,
+        min_votes: int = 2,
     ) -> None:
         self.camera = camera
         self.image_path = image_path
         self.conf = conf
+        self.frames = frames
+        self.min_votes = min_votes
 
     def count_items(self) -> dict[str, int]:
         from vision.count_items import count_items as yolo_count_items
-        from vision.count_items import grab_frame
+        from vision.count_items import count_items_multi, grab_frames
 
         if self.image_path is not None:
             import cv2  # type: ignore[import-not-found]
@@ -38,10 +42,11 @@ class CameraVisionBridge(VisionBridge):
             frame = cv2.imread(self.image_path)
             if frame is None:
                 raise FileNotFoundError(f"이미지를 읽을 수 없습니다: {self.image_path}")
+            counts = yolo_count_items(frame, conf=self.conf)
         else:
-            frame = grab_frame(self.camera)
+            frames = grab_frames(self.camera, n=self.frames)
+            counts = count_items_multi(frames, conf=self.conf, min_votes=self.min_votes)
 
-        counts = yolo_count_items(frame, conf=self.conf)
         return {str(k): int(v) for k, v in counts.items()}
 
 

@@ -51,7 +51,7 @@ class DashboardState:
         baudrate: int = 115200,
         camera: int = 0,
         image_path: str | None = None,
-        yolo_conf: float = 0.4,
+        yolo_conf: float = 0.20,
         mqtt_host: str | None = None,
         mqtt_port: int = 1883,
         guard_log: str | None = "experiments/logs/guard_blocks_demo.jsonl",
