@@ -40,6 +40,6 @@
   },
   "min_tolerance_g": 30.0,
   "tolerance_ratio": 0.05,
-  "measured_std_g": null,
+  "measured_std_g": 0.15,
   "std_multiplier": 3.0
 }

@@ -4,7 +4,7 @@
 
 ## 폴더 구성
 
-- `calibration/hx711_calibrate.ino`: 빈 트레이 영점, `SCALE_FACTOR` 산출, 20회 반복 측정 표준편차(`std_g`, `3*std_g`) 확인
+- `calibration/hx711_calibrate/hx711_calibrate.ino`: 빈 트레이 영점, `SCALE_FACTOR` 산출, 20회 반복 측정 표준편차(`std_g`, `3*std_g`) 확인
 - `tray_controller/tray_controller.ino`: Jetson 연동용 본 펌웨어
 
 ## 핀 배치
@@ -24,7 +24,7 @@
 
 ## 1단계: 로드셀 보정 절차
 
-1. `calibration/hx711_calibrate.ino`를 Arduino에 업로드하고 시리얼 모니터(`115200`, Newline)를 엽니다.
+1. `calibration/hx711_calibrate/hx711_calibrate.ino`를 Arduino에 업로드하고 시리얼 모니터(`115200`, Newline)를 엽니다.
 2. 빈 트레이를 올리고 `t` 입력 → 영점 설정.
 3. 무게를 아는 물건(예: 500 g 생수)을 올리고 `c 500` 입력 → 출력된 `SCALE_FACTOR` 기록.
 4. `s 20` 입력 → 20회 반복 측정의 `mean_g`, `std_g`, `3*std_g` 기록.

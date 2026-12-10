@@ -37,9 +37,10 @@ constexpr byte PIN_BUZZER = 8;
 
 constexpr unsigned long SERIAL_BAUD = 115200;
 
-// hx711_calibrate.ino 실행 후 실측값으로 교체하세요.
-// 아래 기본값(0.42)은 Wokwi 5kg 로드셀 기준 초기값입니다.
-constexpr float SCALE_FACTOR = 0.42f;
+// 20kg 로드셀 + HX711 실측 보정값 (2026-12-10, hx711_calibrate.ino)
+// - 20회 반복 측정(60g 기준): mean=60.38g, std=0.15g, 3*std=0.46g
+// - 교차 검증: 48g -> 49.2g (+1.2g), 530g -> 530.3g (+0.3g, 오차 0.06%)
+constexpr float SCALE_FACTOR = -103.2522f;
 
 constexpr byte SAMPLE_COUNT = 8;
 constexpr byte STABILIZE_MAX_ATTEMPTS = 3;
