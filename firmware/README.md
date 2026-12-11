@@ -7,9 +7,11 @@
 - `calibration/hx711_calibrate/hx711_calibrate.ino`: 빈 트레이 영점, `SCALE_FACTOR` 산출, 20회 반복 측정 표준편차(`std_g`, `3*std_g`) 확인
 - `tray_controller/tray_controller.ino`: Jetson 연동용 본 펌웨어
 
-## 핀 배치
+## 핀 배치 및 최종 회로도
 
-`demo/wokwi/안내서.md`와 동일한 배선을 사용합니다.
+![edge-injection-guard 최종 하드웨어 회로도](../docs/images/circuit_diagram.png)
+
+`demo/wokwi/안내서.md` 배선을 기반으로 I2C 1602 LCD(`HW-61`)를 확장했습니다.
 
 | 부품 | Arduino Uno 핀 |
 |---|---|

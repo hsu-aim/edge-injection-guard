@@ -88,6 +88,8 @@ flowchart LR
 | **I2C 1602 LCD (`HW-61`)** | **`SDA → A4`, `SCL → A5`, `VCC → 5V`, `GND → GND`** | `0x27` / `0x3F` 주소 자동 감지, 부족/초과 품목·무게 표시 |
 | CHECK 버튼 (선택) | `D4` (`INPUT_PULLUP`) / `GND` | 물리 검수 트리거 (`EVENT CHECK_PRESSED`) |
 
+![최종 하드웨어 회로 및 배선도](docs/images/circuit_diagram.png)
+
 ---
 
 ## 2. 디렉터리 구조
