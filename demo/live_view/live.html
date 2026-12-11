@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edge Injection Guard · 실시간 검수</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--line:#dfe2e8;--ink:#16191f;--sub:#5d6675;--ok:#12803c;--bad:#c62828;--warn:#b26a00;--blue:#1d5fd1;--mag:#8e2aa8}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:13.5px/1.4 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+header{flex:none;display:flex;align-items:center;gap:12px;padding:7px 14px;background:var(--card);border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden}
+h1{font-size:15px;margin:0;font-weight:700}.sp{flex:1}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#b8bec9;margin-right:5px}
+.dot.on{background:var(--ok)}.dot.busy{background:var(--warn);animation:bl 1s infinite}@keyframes bl{50%{opacity:.3}}
+.tag{font-size:12px;color:var(--sub)}
+.wrap{flex:1;min-height:0;display:grid;grid-template-columns:minmax(220px,25%) minmax(0,1fr) minmax(0,1.3fr);gap:8px;padding:8px}
+.col{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-width:0}
+.card h2{font-size:11.5px;margin:0 0 6px;color:var(--sub);font-weight:600;letter-spacing:.02em}
+.grow{flex:1;min-height:0;display:flex;flex-direction:column}.fit{flex:none;max-height:26%;overflow:auto}
+#cam{width:100%;display:block;border-radius:5px;background:#111;aspect-ratio:4/3;object-fit:contain}
+.chips{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:7px}
+.chip{border:1px solid var(--line);border-radius:6px;padding:3px 0;text-align:center}
+.chip b{display:block;font-size:19px;line-height:1.15;font-variant-numeric:tabular-nums}.chip span{font-size:10.5px;color:var(--sub)}.chip.has{border-color:var(--blue);background:#eef4ff}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.big{font-size:27px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}.unit{font-size:13px;color:var(--sub);font-weight:500}
+button{font:inherit;font-size:12px;border:1px solid var(--line);background:#fff;border-radius:6px;padding:3px 9px;cursor:pointer;margin-top:6px}button:hover{background:#f0f2f5}
+.pill{display:inline-block;padding:4px 12px;border-radius:999px;font-size:17px;font-weight:700;background:#e6e8ec;color:var(--sub)}
+.pill.pass{background:#dff3e6;color:var(--ok)}.pill.missing,.pill.extra{background:#fde3e3;color:var(--bad)}
+dl{margin:0;display:grid;grid-template-columns:62px 1fr;gap:3px 8px}dt{color:var(--sub);font-size:12px}dd{margin:0;word-break:break-word;white-space:pre-wrap}
+.log{flex:1;min-height:0;overflow:auto;font:12px/1.45 ui-monospace,Menlo,monospace;background:#fbfbfc;border:1px solid var(--line);border-radius:5px;padding:6px 8px}
+.ev{padding:2px 0;border-bottom:1px dashed #eceef2}.ev .t{color:#98a0ad;margin-right:6px}.ev .s{display:block;color:var(--sub);padding-left:14px;white-space:pre-wrap;word-break:break-word}
+.k-order{color:#0b6b82;font-weight:700}.k-mqtt{color:var(--blue)}.k-alert{color:var(--mag);font-weight:600}.k-llm{color:#7a8291}.k-call{color:var(--warn);font-weight:600}
+.k-guard,.k-err,.k-fail{color:var(--bad);font-weight:700}.k-pass{color:var(--ok);font-weight:700}.k-sys{color:#98a0ad}
+.err{color:var(--bad);font-size:12px}.muted{color:var(--sub);font-size:11.5px}
+@media(max-width:760px){.wrap{grid-template-columns:minmax(190px,30%) minmax(0,1fr)}.wrap>.col:nth-child(3){grid-column:1/3;max-height:40vh}}
+.presets{display:flex;gap:4px;flex-wrap:wrap}.presets button{margin-top:0}.presets button.sel{border-color:var(--blue);background:#eef4ff;color:var(--blue);font-weight:600}
+textarea{width:100%;margin-top:6px;font:11.5px/1.4 ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:5px;padding:5px 6px;resize:vertical;color:var(--ink);background:#fbfbfc}
+.badge{display:inline-block;font-size:11.5px;border-radius:999px;padding:1px 9px;background:#e6e8ec;color:var(--sub);margin:5px 4px 0 0}.badge.ok{background:#dff3e6;color:var(--ok)}.badge.no{background:#fff1d6;color:var(--warn)}
+button.primary{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:600;padding:4px 14px}button.primary:hover{background:#174fb0}button:disabled{opacity:.45;cursor:default}
+#prep b{color:var(--ink)}
+</style></head><body>
+<header><h1>Edge Injection Guard · 실시간 검수</h1><span class="tag" id="wname"></span><span class="sp"></span>
+<span class="tag"><i class="dot" id="d-cam"></i>카메라</span><span class="tag"><i class="dot" id="d-scale"></i>로드셀</span><span class="tag"><i class="dot" id="d-llm"></i><span id="t-llm">대기 중</span></span><span class="tag" id="clock"></span></header>
+<div class="wrap">
+ <div class="col">
+  <div class="card"><h2>카메라 · YOLO 인식 (실시간)</h2><img id="cam" src="/stream.mjpg" alt="카메라 영상">
+   <div class="chips" id="chips"></div><div class="muted" id="caminfo" style="margin-top:5px"></div><div class="err" id="camerr"></div></div>
+  <div class="row">
+   <div class="card"><h2>로드셀 무게</h2><div><span class="big" id="w">–</span> <span class="unit">g</span></div>
+    <button id="tare">영점 잡기</button> <span class="muted" id="winfo"></span></div>
+   <div class="card"><h2>표시등 (최종 판정)</h2><span class="pill" id="pill">대기</span><div class="muted" id="rinfo" style="margin-top:6px"></div></div>
+  </div>
+ </div>
+ <div class="col">
+  <div class="card" style="flex:none"><h2>주문 넣기 (MQTT edge_guard/orders 로 발행)</h2>
+   <div class="presets" id="presets"></div>
+   <div class="muted" id="prep" style="margin-top:5px">시나리오를 고르거나 아래 주문 JSON을 직접 고치세요.</div>
+   <div><span class="badge" id="b-cam">카메라</span><span class="badge" id="b-w">무게</span></div>
+   <textarea id="orderjson" rows="6" spellcheck="false"></textarea>
+   <button id="send" class="primary">주문 보내기</button> <span class="muted" id="sendinfo"></span>
+  </div>
+  <div class="card fit"><h2>현재 주문 (MQTT edge_guard/orders)</h2><dl id="order"><dt>상태</dt><dd class="muted">아직 주문 없음</dd></dl></div>
+  <div class="card" style="flex:none"><h2>검수 결과 (inspect_tray)</h2><dl id="insp"><dt>상태</dt><dd class="muted">아직 검수 없음</dd></dl></div>
+ </div>
+ <div class="col">
+  <div class="card grow" style="flex:2"><h2>LLM 함수 호출</h2><div class="log" id="log-call"></div></div>
+  <div class="card grow" style="flex:1"><h2>MQTT 메시지</h2><div class="log" id="log-mqtt"></div></div>
+ </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);let since=0;const ORDER=["main","drink","cup","soup","side_dish"];
+const KO={main:"메인",drink:"음료",cup:"물컵",soup:"국",side_dish:"반찬"};
+function dl(el,rows){el.textContent="";for(const [k,v] of rows){const dt=document.createElement("dt");dt.textContent=k;const dd=document.createElement("dd");dd.textContent=v;el.append(dt,dd);}}
+function items(d){if(!d)return "–";const a=Object.entries(d).filter(([,v])=>v).map(([k,v])=>`${KO[k]||k} ${v}`);return a.length?a.join(" · "):"없음";}
+function addEv(e){const box=$(e.kind==="mqtt"||e.kind==="alert"?"log-mqtt":"log-call");const d=document.createElement("div");d.className="ev";
+ const t=document.createElement("span");t.className="t";t.textContent=e.t;const x=document.createElement("span");x.className="k-"+e.kind;x.textContent=e.text;d.append(t,x);
+ if(e.sub){const s=document.createElement("span");s.className="s";s.textContent=e.sub;d.append(s);}
+ const stick=box.scrollTop+box.clientHeight>=box.scrollHeight-30;box.append(d);if(stick)box.scrollTop=box.scrollHeight;}
+function render(s){
+ $("clock").textContent=s.clock;$("wname").textContent=s.weights?"YOLO: "+s.weights:"";
+ $("d-cam").className="dot"+(s.frame_age!==null&&s.frame_age<2?" on":"");$("d-scale").className="dot"+(s.weight_age!==null&&s.weight_age<4?" on":"");
+ $("d-llm").className="dot"+(s.busy?" busy":" on");$("t-llm").textContent=s.busy?"LLM 처리 중":"주문 대기 중";
+ const c=s.counts||{};const keys=ORDER.filter(k=>k in c).concat(Object.keys(c).filter(k=>!ORDER.includes(k)));
+ const chips=$("chips");chips.textContent="";for(const k of keys){const d=document.createElement("div");d.className="chip"+(c[k]?" has":"");const b=document.createElement("b");b.textContent=c[k];const sp=document.createElement("span");sp.textContent=KO[k]||k;d.title=k;d.append(b,sp);chips.append(d);}
+ $("caminfo").textContent=(s.boxes||[]).length?"박스: "+s.boxes.map(b=>`${b.name} ${b.conf.toFixed(2)}`).join(", ")+`  ·  추론 ${s.infer_ms} ms`:`인식된 품목 없음  ·  추론 ${s.infer_ms} ms`;
+ $("camerr").textContent=s.cam_err||"";
+ $("w").textContent=s.weight===null?"–":s.weight.toFixed(1);$("winfo").textContent=s.weight_err?("읽기 오류: "+s.weight_err):"";
+ const st=s.indicator;const p=$("pill");p.className="pill"+(st?" "+st:"");p.textContent=st?st.toUpperCase():(s.busy?"검수 중…":"대기");
+ const r=s.last_result;$("rinfo").textContent=r?`guard 차단 ${r.guard_blocked?"있음":"없음"} · 알림 ${r.alerts}건 · ${r.elapsed_s}s`:"";
+ const o=s.order;if(o){const rows=[["주문 ID",o.order_id],["품목",items(o.items)],["요청사항",o.note||"(없음)"]];if(o.staff_utterance)rows.push(["직원 발화",o.staff_utterance]);if(r&&r.reply)rows.push(["LLM 답변",r.reply]);dl($("order"),rows);}
+ const i=s.inspection;if(i){dl($("insp"),[["주문 기준",items(i.ordered)],["카메라",items(i.vision)],["무게",`${i.weight_g} g (기대 ${i.expected_g} ± ${i.tolerance_g}) ${i.weight_ok?"일치":"불일치"}`],["품목 차이",(i.mismatch||[]).length?i.mismatch.join(", "):"없음"]]);}
+ else if(s.busy){dl($("insp"),[["상태","검수 대기 중…"]]);}
+ for(const e of s.events||[]){addEv(e);since=Math.max(since,e.id);}
+ readiness(s);$("send").disabled=!!s.busy;if(s.busy)$("sendinfo").textContent="처리 중…";
+}
+let scen=null,camStreak=0,ready=false,lastState=null;
+function orderText(o){return '{\n  "order_id": '+JSON.stringify(o.order_id)+',\n  "items": '+JSON.stringify(o.items).replace(/,/g,", ").replace(/:/g,": ")+',\n  "note": '+JSON.stringify(o.note||"")+',\n  "staff_utterance": '+JSON.stringify(o.staff_utterance||"")+'\n}';}
+function pick(sc,btn){scen=sc;camStreak=0;for(const b of $("presets").children)b.className="";btn.className="sel";$("orderjson").value=orderText(sc.order);
+ const p=$("prep");p.textContent="";const b1=document.createElement("b");b1.textContent="트레이 준비: ";p.append(b1,sc.tray+"  →  기대 결과: "+sc.expect);}
+function readiness(s){const bc=$("b-cam"),bw=$("b-w");if(!scen){bc.className=bw.className="badge";bc.textContent="카메라";bw.textContent="무게";ready=true;return;}
+ const c=s.counts||{};const same=ORDER.every(k=>(c[k]||0)===(scen.tray_counts[k]||0));camStreak=same?camStreak+1:0;const camOK=camStreak>=3;
+ bc.className="badge "+(camOK?"ok":"no");bc.textContent=camOK?"카메라 OK":"카메라 조정 필요 (필요: "+items(scen.tray_counts)+")";
+ const wOK=s.weight!==null&&Math.abs(s.weight-scen.tray_weight)<=40;bw.className="badge "+(wOK?"ok":"no");bw.textContent=wOK?"무게 OK":"무게 확인 (예상 약 "+scen.tray_weight+" g)";ready=camOK&&wOK;}
+async function loadScenarios(){try{const r=await fetch("/api/scenarios");const list=await r.json();const box=$("presets");box.textContent="";
+ for(const sc of list){const b=document.createElement("button");b.textContent=sc.label;b.onclick=()=>pick(sc,b);box.append(b);}}catch(e){}}
+async function sendOrder(){let o;try{o=JSON.parse($("orderjson").value);}catch(e){alert("주문 JSON 형식이 잘못됐습니다: "+e.message);return;}
+ if(scen&&!ready&&!confirm("카메라 또는 무게가 이 시나리오의 준비 상태와 다릅니다. 그래도 보낼까요?"))return;
+ const r=await fetch("/api/order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(o)});const j=await r.json();
+ $("sendinfo").textContent=j.ok?("보냄: "+o.order_id):("실패: "+(j.error||""));}
+let offline=false;
+async function tick(){try{const r=await fetch("/api/state?since="+since);const s=await r.json();
+  if(offline){offline=false;since=0;$("log-mqtt").textContent="";$("log-call").textContent="";$("cam").src="/stream.mjpg?"+Date.now();return setTimeout(tick,400);}
+  render(s);}catch(e){offline=true;$("d-cam").className="dot";$("d-scale").className="dot";$("t-llm").textContent="연결 끊김 (재시작 중)";}setTimeout(tick,400);}
+$("tare").onclick=async()=>{if(!confirm("트레이가 비어 있나요? 지금 무게를 0으로 맞춥니다."))return;const r=await fetch("/api/tare",{method:"POST"});const j=await r.json();if(!j.ok)alert("영점 실패: "+(j.error||""));};
+$("send").onclick=sendOrder;loadScenarios();
+tick();
+</script></body></html>
