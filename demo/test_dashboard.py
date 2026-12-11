@@ -111,6 +111,37 @@ class TestDemoDashboard(unittest.TestCase):
         self.assertEqual(status["stats"]["total_runs"], 7)
         self.assertEqual(status["stats"]["guard_blocks"], 3)
 
+    def test_live_sensors_tare_and_camera_endpoints(self) -> None:
+        # 1) /api/sensors returns current weight & vision snapshot
+        status, raw = self._get("/api/sensors")
+        self.assertEqual(status, 200)
+        sensors = json.loads(raw.decode("utf-8"))
+        self.assertTrue(sensors["ok"])
+        self.assertIsInstance(sensors["weight_g"], (int, float))
+        self.assertIn("main", sensors["vision"])
+        self.assertFalse(sensors["has_image"])
+
+        # 2) /api/tare zeroes the scale
+        tare = self._post_json("/api/tare", {})
+        self.assertTrue(tare["ok"])
+        self.assertEqual(tare["weight_g"], 0.0)
+
+        # 3) /api/camera.jpg serves annotated JPEG when vision bridge provides bytes
+        self.state.vision.last_annotated_jpeg = b"\xff\xd8\xff\xe0MOCKJPEG"
+        status, raw = self._get("/api/sensors")
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(raw.decode("utf-8"))["has_image"])
+
+        img_status, img_bytes = self._get("/api/camera.jpg")
+        self.assertEqual(img_status, 200)
+        self.assertEqual(img_bytes, b"\xff\xd8\xff\xe0MOCKJPEG")
+
+        # 4) --yolo-conf CLI flag parses cleanly
+        from demo.dashboard import parse_args
+
+        args = parse_args(["--mock-hardware", "--mock-llm", "--yolo-conf", "0.55"])
+        self.assertAlmostEqual(args.yolo_conf, 0.55)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
