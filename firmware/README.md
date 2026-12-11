@@ -46,7 +46,8 @@
 | `IND OFF` | `OK IND OFF` | LED 모두 OFF |
 | `BEEP OK` | `OK BEEP OK` | 정상 알림음 1회 |
 | `BEEP ALERT` | `OK BEEP ALERT` | 경고음 2회 |
-| `LCD <L1>\|<L2>` | `OK LCD` | I2C 16×2 LCD에 2줄 영문 출력 (부족/초과 품목·무게 표시) |
+| `LCD <L1>\|<L2>` | `OK LCD` | I2C 16×2 LCD에 2줄 영문 출력 (매 출력 전 4-bit 자동 재동기화) |
 | `LCD CLEAR` | `OK LCD` | LCD 화면 비우기 |
+| `LCD INIT` | `OK LCD` | I2C LCD 강제 재감지 및 4-bit 재초기화 |
 | `STATUS` | `STATUS READY=<0\|1> SCALE_FACTOR=<val> LCD=<0\|0x27\|0x3F>` | 센서·LCD 연결 상태 확인 |
 | *(버튼 눌림)* | `EVENT CHECK_PRESSED` | 물리 CHECK 버튼 입력 알림 |
