@@ -24,15 +24,24 @@ class CameraVisionBridge(VisionBridge):
         *,
         camera: int = 0,
         image_path: str | None = None,
-        conf: float = 0.4,
+        conf: float = 0.20,
+        frames: int = 7,
+        min_votes: int = 2,
     ) -> None:
         self.camera = camera
         self.image_path = image_path
         self.conf = conf
+        self.frames = frames
+        self.min_votes = min_votes
         self.last_annotated_jpeg: bytes | None = None
 
     def count_items(self) -> dict[str, int]:
-        from vision.count_items import counts_from_result, detect, grab_frame
+        from vision.count_items import (
+            aggregate_counts,
+            counts_from_result,
+            detect,
+            grab_frames,
+        )
 
         if self.image_path is not None:
             import cv2  # type: ignore[import-not-found]
@@ -40,12 +49,18 @@ class CameraVisionBridge(VisionBridge):
             frame = cv2.imread(self.image_path)
             if frame is None:
                 raise FileNotFoundError(f"이미지를 읽을 수 없습니다: {self.image_path}")
+            result = detect(frame, conf=self.conf)
+            counts = counts_from_result(result)
+            self._capture_annotated_jpeg(result)
         else:
-            frame = grab_frame(self.camera)
+            frames = grab_frames(self.camera, n=self.frames)
+            results = [detect(f, conf=self.conf) for f in frames]
+            frame_counts = [counts_from_result(r) for r in results]
+            counts = aggregate_counts(frame_counts, min_votes=self.min_votes)
+            if results:
+                best_res = max(results, key=lambda r: len(r.boxes))
+                self._capture_annotated_jpeg(best_res)
 
-        result = detect(frame, conf=self.conf)
-        counts = counts_from_result(result)
-        self._capture_annotated_jpeg(result)
         return {str(k): int(v) for k, v in counts.items()}
 
     def _capture_annotated_jpeg(self, result: object) -> None:

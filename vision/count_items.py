@@ -22,7 +22,9 @@ from ultralytics import YOLO
 COCO_TARGETS = {41: "cup", 39: "bottle", 45: "bowl"}
 TARGETS = COCO_TARGETS          # 예전 이름 (호환용)
 DEFAULT_WEIGHTS = os.environ.get("YOLO_WEIGHTS", "yolo11n.pt")
-DEFAULT_CONF = 0.4      # 이 확신도 미만인 박스는 버린다
+DEFAULT_CONF = float(os.environ.get("YOLO_CONF", "0.20"))      # 이 확신도 미만인 박스는 버린다
+DEFAULT_FRAMES = int(os.environ.get("YOLO_FRAMES", "7"))       # 다중 프레임 투표 시 촬영 장수
+DEFAULT_MIN_VOTES = int(os.environ.get("YOLO_MIN_VOTES", "2")) # N장 중 최소 이 횟수 이상 검출된 개수만 인정
 
 _model = None
 
@@ -77,19 +79,52 @@ def count_items(frame, conf=DEFAULT_CONF, model=None):
     return counts_from_result(detect(frame, conf, model))
 
 
-def grab_frame(camera=0, warmup=15):
-    """웹캠에서 한 장 찍는다. 처음 몇 장은 밝기 조절 중이라 버린다."""
+def aggregate_counts(frame_counts, min_votes=DEFAULT_MIN_VOTES):
+    """여러 프레임의 {이름: 개수} 리스트를 투표로 합산한다.
+
+    품목별 개수를 내림차순 정렬해 (min_votes - 1)번째 값을 취한다.
+    예: 7장 중 2장 이상에서 1개로 검출되면 1, 노이즈로 1장만 튀면 0으로 걸러낸다.
+    """
+    if not frame_counts:
+        return {}
+    keys = list(frame_counts[0].keys())
+    k = max(1, min(int(min_votes), len(frame_counts)))
+    out = {}
+    for name in keys:
+        vals = sorted((int(c.get(name, 0)) for c in frame_counts), reverse=True)
+        out[name] = vals[k - 1]
+    return out
+
+
+def count_items_multi(frames, conf=DEFAULT_CONF, model=None, min_votes=DEFAULT_MIN_VOTES):
+    """여러 프레임을 추론해 투표 합산된 {이름: 개수}를 반환한다."""
+    results = [detect(f, conf, model) for f in frames]
+    frame_counts = [counts_from_result(r) for r in results]
+    return aggregate_counts(frame_counts, min_votes=min_votes)
+
+
+def grab_frames(camera=0, n=DEFAULT_FRAMES, warmup=15):
+    """웹캠에서 연속으로 n장 찍는다. 처음 몇 장은 밝기 조절 중이라 버린다."""
     import cv2
     cap = cv2.VideoCapture(camera)
     if not cap.isOpened():
         raise RuntimeError(f"카메라 {camera}번을 열 수 없다")
-    frame = None
     for _ in range(warmup):
+        cap.read()
+    frames = []
+    for _ in range(max(1, int(n))):
         ok, frame = cap.read()
+        if ok and frame is not None:
+            frames.append(frame)
     cap.release()
-    if frame is None:
+    if not frames:
         raise RuntimeError("카메라에서 사진을 읽지 못했다")
-    return frame
+    return frames
+
+
+def grab_frame(camera=0, warmup=15):
+    """웹캠에서 한 장 찍는다. 처음 몇 장은 밝기 조절 중이라 버린다."""
+    return grab_frames(camera=camera, n=1, warmup=warmup)[0]
 
 
 def main():
@@ -98,19 +133,37 @@ def main():
     p.add_argument("--camera", type=int, default=0, help="웹캠 번호")
     p.add_argument("--image", help="카메라 대신 사진 파일로 시험")
     p.add_argument("--conf", type=float, default=DEFAULT_CONF)
+    p.add_argument("--frames", type=int, default=DEFAULT_FRAMES, help="카메라 연속 촬영 장수 (1이면 단일 프레임)")
+    p.add_argument("--min-votes", type=int, default=DEFAULT_MIN_VOTES, help="다중 프레임 투표 최소 검출 횟수")
     p.add_argument("--save", help="박스를 그린 사진을 저장할 경로")
     args = p.parse_args()
 
-    frame = cv2.imread(args.image) if args.image else grab_frame(args.camera)
-    result = detect(frame, args.conf)
-    targets = targets_of(result.names)
-    print("개수:", counts_from_result(result))     # 추론은 한 번만
-    for cls, c in zip(result.boxes.cls.tolist(), result.boxes.conf.tolist()):
-        print(f"  {targets.get(int(cls), int(cls))!s:9s} 확신도 {c:.2f}")
-    print(f"추론 시간: {result.speed['inference']:.0f} ms")
+    if args.image:
+        frame = cv2.imread(args.image)
+        result = detect(frame, args.conf)
+        targets = targets_of(result.names)
+        print("개수:", counts_from_result(result))
+        for cls, c in zip(result.boxes.cls.tolist(), result.boxes.conf.tolist()):
+            print(f"  {targets.get(int(cls), int(cls))!s:9s} 확신도 {c:.2f}")
+        print(f"추론 시간: {result.speed['inference']:.0f} ms")
+        save_img = result.plot()
+    else:
+        frames = grab_frames(args.camera, n=args.frames)
+        results = [detect(f, args.conf) for f in frames]
+        frame_counts = [counts_from_result(r) for r in results]
+        voted = aggregate_counts(frame_counts, min_votes=args.min_votes)
+        total_ms = sum(r.speed["inference"] for r in results)
+        print(f"투표 개수 ({len(frames)}프레임, min_votes={args.min_votes}, conf={args.conf}): {voted}")
+        if len(frames) > 1:
+            print("프레임별:", frame_counts)
+        print(f"추론 시간: 평균 {total_ms / len(results):.1f} ms (합계 {total_ms:.0f} ms)")
+        # 박스가 가장 많이 잡힌 프레임을 대표 이미지로 저장
+        best_res = max(results, key=lambda r: len(r.boxes))
+        save_img = best_res.plot()
+
     if args.save:
         os.makedirs(os.path.dirname(args.save) or ".", exist_ok=True)
-        cv2.imwrite(args.save, result.plot())
+        cv2.imwrite(args.save, save_img)
         print("저장:", args.save)
 
 
