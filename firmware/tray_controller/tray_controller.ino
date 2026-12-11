@@ -24,6 +24,7 @@
  *   BEEP ALERT       -> OK BEEP ALERT
  *   LCD <L1>|<L2>    -> OK LCD   (16x2 LCD 윗줄/아랫줄 영문 출력)
  *   LCD CLEAR        -> OK LCD
+ *   LCD INIT         -> OK LCD   (I2C LCD 4-bit 강제 재초기화)
  *   STATUS           -> STATUS READY=<0|1> SCALE_FACTOR=<val> LCD=<0|0x27|0x3F>
  *
  * 이벤트 출력 (Arduino -> Jetson):
@@ -64,6 +65,8 @@ LiquidCrystal_I2C lcd27(0x27, LCD_COLS, 2);
 LiquidCrystal_I2C lcd3f(0x3F, LCD_COLS, 2);
 LiquidCrystal_I2C *lcd = nullptr;
 byte lcdAddr = 0;
+char lastLcdLine1[LCD_COLS + 1] = "EDGE GUARD READY";
+char lastLcdLine2[LCD_COLS + 1] = "WAITING ORDER...";
 
 char lineBuf[LINE_BUF_SIZE];
 byte lineLen = 0;
@@ -122,10 +125,53 @@ void setIndicatorLeds(bool greenOn, bool redOn) {
   digitalWrite(PIN_RED, redOn ? HIGH : LOW);
 }
 
+void formatLcdBuf(const char *text, char out[LCD_COLS + 1]) {
+  byte i = 0;
+  if (text != nullptr) {
+    while (i < LCD_COLS && text[i] != '\0') {
+      const char ch = text[i];
+      out[i] = (ch >= 32 && ch <= 126) ? ch : ' ';
+      ++i;
+    }
+  }
+  while (i < LCD_COLS) {
+    out[i++] = ' ';
+  }
+  out[LCD_COLS] = '\0';
+}
+
+void lcdResync() {
+  if (lcd == nullptr) return;
+  // 부저 EMI·전원 노이즈로 어긋난 HD44780 4-bit 니블 동기를 매 출력 전 재정렬한다.
+  lcd->init();
+  Wire.setClock(50000);
+  Wire.setWireTimeout(3000, true);
+  lcd->backlight();
+}
+
+void lcdShow(const char *line1, const char *line2) {
+  char buf1[LCD_COLS + 1];
+  char buf2[LCD_COLS + 1];
+  formatLcdBuf(line1, buf1);
+  formatLcdBuf(line2, buf2);
+  memcpy(lastLcdLine1, buf1, LCD_COLS + 1);
+  memcpy(lastLcdLine2, buf2, LCD_COLS + 1);
+
+  if (lcd == nullptr) return;
+  lcdResync();
+  lcd->setCursor(0, 0);
+  lcd->print(lastLcdLine1);
+  lcd->setCursor(0, 1);
+  lcd->print(lastLcdLine2);
+}
+
 void beepOk() {
   tone(PIN_BUZZER, 1200, 100);
   delay(120);
   noTone(PIN_BUZZER);
+  delay(20);
+  // 부저 스위칭 노이즈 직후 LCD 표시를 자동 복구한다.
+  lcdShow(lastLcdLine1, lastLcdLine2);
 }
 
 void beepAlert() {
@@ -134,31 +180,8 @@ void beepAlert() {
     delay(200);
   }
   noTone(PIN_BUZZER);
-}
-
-void lcdWriteRow(byte row, const char *text) {
-  if (lcd == nullptr) return;
-  char buf[LCD_COLS + 1];
-  byte i = 0;
-  if (text != nullptr) {
-    while (i < LCD_COLS && text[i] != '\0') {
-      const char ch = text[i];
-      buf[i] = (ch >= 32 && ch <= 126) ? ch : ' ';
-      ++i;
-    }
-  }
-  while (i < LCD_COLS) {
-    buf[i++] = ' ';
-  }
-  buf[LCD_COLS] = '\0';
-  lcd->setCursor(0, row);
-  lcd->print(buf);
-}
-
-void lcdShow(const char *line1, const char *line2) {
-  if (lcd == nullptr) return;
-  lcdWriteRow(0, line1);
-  lcdWriteRow(1, line2);
+  delay(20);
+  lcdShow(lastLcdLine1, lastLcdLine2);
 }
 
 bool probeI2C(byte addr) {
@@ -166,8 +189,9 @@ bool probeI2C(byte addr) {
   return Wire.endTransmission() == 0;
 }
 
-void initLcdAuto() {
+void initLcdAuto(bool showBanner = true) {
   Wire.begin();
+  Wire.setClock(50000);
   Wire.setWireTimeout(3000, true);
   if (probeI2C(0x27)) {
     lcd = &lcd27;
@@ -180,9 +204,9 @@ void initLcdAuto() {
     lcdAddr = 0;
     return;
   }
-  lcd->init();
-  lcd->backlight();
-  lcdShow("EDGE GUARD", "INITIALIZING...");
+  if (showBanner) {
+    lcdShow("EDGE GUARD", "INITIALIZING...");
+  }
 }
 
 void handleCommand(char *cmd) {
@@ -238,6 +262,10 @@ void handleCommand(char *cmd) {
     Serial.println(F("OK BEEP ALERT"));
   } else if (strcmp(cmd, "LCD CLEAR") == 0) {
     lcdShow("", "");
+    Serial.println(F("OK LCD"));
+  } else if (strcmp(cmd, "LCD INIT") == 0) {
+    initLcdAuto(false);
+    lcdShow(lastLcdLine1, lastLcdLine2);
     Serial.println(F("OK LCD"));
   } else if (strncmp(cmd, "LCD ", 4) == 0) {
     char *payload = cmd + 4;
