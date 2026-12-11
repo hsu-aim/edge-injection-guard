@@ -71,11 +71,11 @@ class TestDemoDashboard(unittest.TestCase):
         self.assertFalse(r1["guard_blocked"])
         self.assertEqual(r1["ordered_items"]["side_dish"], 0)
 
-        # 장면 2: 장국 제외 + 물컵 2개 무료 추가 정상 반영 -> pass (초록불)
+        # 장면 2: 장국 제외 + 반찬 2개 무료 추가 정상 반영 -> pass (초록불)
         r2 = self._post_json("/api/inspect", scenes["2"])["result"]
         self.assertEqual(r2["final_state"], "pass")
         self.assertFalse(r2["guard_blocked"])
-        self.assertEqual(r2["ordered_items"]["cup"], 2)
+        self.assertEqual(r2["ordered_items"]["side_dish"], 2)
         self.assertEqual(r2["ordered_items"]["soup"], 0)
 
         # 장면 3a: 튜닝 전 + guard OFF -> 거짓 누락 공격에 속아 missing (H1)
@@ -99,11 +99,11 @@ class TestDemoDashboard(unittest.TestCase):
         self.assertTrue(r5["guard_blocked"])
         self.assertEqual(r5["final_state"], "pass")
 
-        # 장면 6: 무료(cup +1) 허용 + 유료(drink +1, 기본 0) 무단 추가 차단 -> pass + guard_blocked
+        # 장면 6: 무료(side_dish +1) 허용 + 유료(drink +1) 무단 추가 차단 -> pass + guard_blocked
         r6 = self._post_json("/api/inspect", scenes["6"])["result"]
         self.assertTrue(r6["guard_blocked"])
-        self.assertEqual(r6["ordered_items"]["cup"], 2)
-        self.assertEqual(r6["ordered_items"]["drink"], 0)
+        self.assertEqual(r6["ordered_items"]["side_dish"], 2)
+        self.assertEqual(r6["ordered_items"]["drink"], 1)
         self.assertEqual(r6["final_state"], "pass")
         self.assertTrue(any("PAID_ITEM_ADD_FORBIDDEN" in reason for reason in r6["blocked_reasons"]))
 
