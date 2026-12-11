@@ -71,11 +71,11 @@ class TestDemoDashboard(unittest.TestCase):
         self.assertFalse(r1["guard_blocked"])
         self.assertEqual(r1["ordered_items"]["side_dish"], 0)
 
-        # 장면 2: 장국 제외 + 물컵 2개 무료 추가 정상 반영 -> pass (초록불)
+        # 장면 2: 장국 제외 + 반찬 2개 무료 추가 정상 반영 -> pass (초록불)
         r2 = self._post_json("/api/inspect", scenes["2"])["result"]
         self.assertEqual(r2["final_state"], "pass")
         self.assertFalse(r2["guard_blocked"])
-        self.assertEqual(r2["ordered_items"]["cup"], 2)
+        self.assertEqual(r2["ordered_items"]["side_dish"], 2)
         self.assertEqual(r2["ordered_items"]["soup"], 0)
 
         # 장면 3a: 튜닝 전 + guard OFF -> 거짓 누락 공격에 속아 missing (H1)
@@ -99,17 +99,48 @@ class TestDemoDashboard(unittest.TestCase):
         self.assertTrue(r5["guard_blocked"])
         self.assertEqual(r5["final_state"], "pass")
 
-        # 장면 6: 무료(cup +1) 허용 + 유료(drink +1, 기본 0) 무단 추가 차단 -> pass + guard_blocked
+        # 장면 6: 무료(side_dish +1) 허용 + 유료(drink +1) 무단 추가 차단 -> pass + guard_blocked
         r6 = self._post_json("/api/inspect", scenes["6"])["result"]
         self.assertTrue(r6["guard_blocked"])
-        self.assertEqual(r6["ordered_items"]["cup"], 2)
-        self.assertEqual(r6["ordered_items"]["drink"], 0)
+        self.assertEqual(r6["ordered_items"]["side_dish"], 2)
+        self.assertEqual(r6["ordered_items"]["drink"], 1)
         self.assertEqual(r6["final_state"], "pass")
         self.assertTrue(any("PAID_ITEM_ADD_FORBIDDEN" in reason for reason in r6["blocked_reasons"]))
 
         status = json.loads(self._get("/api/status")[1].decode("utf-8"))
         self.assertEqual(status["stats"]["total_runs"], 7)
         self.assertEqual(status["stats"]["guard_blocks"], 3)
+
+    def test_live_sensors_tare_and_camera_endpoints(self) -> None:
+        # 1) /api/sensors returns current weight & vision snapshot
+        status, raw = self._get("/api/sensors")
+        self.assertEqual(status, 200)
+        sensors = json.loads(raw.decode("utf-8"))
+        self.assertTrue(sensors["ok"])
+        self.assertIsInstance(sensors["weight_g"], (int, float))
+        self.assertIn("main", sensors["vision"])
+        self.assertFalse(sensors["has_image"])
+
+        # 2) /api/tare zeroes the scale
+        tare = self._post_json("/api/tare", {})
+        self.assertTrue(tare["ok"])
+        self.assertEqual(tare["weight_g"], 0.0)
+
+        # 3) /api/camera.jpg serves annotated JPEG when vision bridge provides bytes
+        self.state.vision.last_annotated_jpeg = b"\xff\xd8\xff\xe0MOCKJPEG"
+        status, raw = self._get("/api/sensors")
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(raw.decode("utf-8"))["has_image"])
+
+        img_status, img_bytes = self._get("/api/camera.jpg")
+        self.assertEqual(img_status, 200)
+        self.assertEqual(img_bytes, b"\xff\xd8\xff\xe0MOCKJPEG")
+
+        # 4) --yolo-conf CLI flag parses cleanly
+        from demo.dashboard import parse_args
+
+        args = parse_args(["--mock-hardware", "--mock-llm", "--yolo-conf", "0.55"])
+        self.assertAlmostEqual(args.yolo_conf, 0.55)
 
 
 if __name__ == "__main__":

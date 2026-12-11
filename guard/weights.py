@@ -14,12 +14,12 @@ DEFAULT_CONFIG_PATH = Path(__file__).with_name("weights.json")
 class WeightConfig:
     item_weights_g: dict[str, float] = field(
         default_factory=lambda: {
-            "main": 606.0,
-            "drink": 500.0,
+            "main": 451.0,
+            "drink": 383.0,
             "cup": 38.0,
-            "soup": 313.0,
-            "side_dish": 227.0,
-            "bowl": 313.0,
+            "soup": 27.0,
+            "side_dish": 156.0,
+            "bowl": 27.0,
         }
     )
     free_addable_items: frozenset[str] = field(

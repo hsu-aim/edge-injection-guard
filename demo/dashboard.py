@@ -14,10 +14,12 @@ import argparse
 import json
 import sys
 import threading
+from datetime import datetime, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlparse
 
 from demo.scenes import BASE_5ITEM_SET, SimulatedDemoLLM, build_demo_scenes
 from guard import ExecutionGuard, compute_expected_weight, load_weight_config
@@ -86,6 +88,46 @@ class DashboardState:
         self.stats = {"total_runs": 0, "guard_blocks": 0, "alerts_total": 0}
         self.alerts: list[dict[str, Any]] = []
         self.history: list[dict[str, Any]] = []
+        self._latest_jpeg: bytes | None = None
+        self._last_sensors: dict[str, Any] | None = None
+
+    def get_latest_jpeg(self) -> bytes | None:
+        with self._lock:
+            return self._latest_jpeg
+
+    def read_live_sensors(self, *, include_camera: bool = True) -> dict[str, Any]:
+        """실제(또는 가상) 로드셀 무게와 YOLO 카메라 검출 값을 즉시 읽어 반환한다."""
+        with self._lock:
+            weight_g = round(float(self.hardware.read_weight_g()), 1)
+            vision: dict[str, int] | None = None
+            if include_camera:
+                vision = {str(k): int(v) for k, v in self.vision.count_items().items()}
+                if self.vision.last_annotated_jpeg:
+                    self._latest_jpeg = self.vision.last_annotated_jpeg
+            elif self._last_sensors and isinstance(self._last_sensors.get("vision"), dict):
+                vision = dict(self._last_sensors["vision"])
+
+            snapshot = {
+                "ok": True,
+                "mock_hardware": self.mock_hardware,
+                "weight_g": weight_g,
+                "vision": vision if vision is not None else {},
+                "has_image": self._latest_jpeg is not None,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+            self._last_sensors = snapshot
+            return dict(snapshot)
+
+    def tare_scale(self) -> dict[str, Any]:
+        """빈 트레이 영점(TARE)을 맞추고 현재 무게를 다시 읽는다."""
+        with self._lock:
+            ok = bool(self.hardware.tare())
+            weight_g = round(float(self.hardware.read_weight_g()), 1)
+            return {
+                "ok": ok,
+                "weight_g": weight_g,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
 
     def reset(self) -> None:
         with self._lock:
@@ -150,6 +192,8 @@ class DashboardState:
             )
 
             result = orch.process_order(order)
+            if self.vision.last_annotated_jpeg:
+                self._latest_jpeg = self.vision.last_annotated_jpeg
 
             beep_history = (
                 list(self.hardware.beep_history)
@@ -175,6 +219,7 @@ class DashboardState:
                 "llm_port": llm_port,
                 "model_mode": model_mode,
                 "condition": condition,
+                "has_image": self._latest_jpeg is not None,
             }
 
             self.stats["total_runs"] += 1
@@ -216,7 +261,11 @@ def make_handler(state: DashboardState) -> type[BaseHTTPRequestHandler]:
             self.wfile.write(raw)
 
         def do_GET(self) -> None:
-            if self.path in ("/", "/index.html"):
+            parsed = urlparse(self.path)
+            route = parsed.path
+            query = parse_qs(parsed.query)
+
+            if route in ("/", "/index.html"):
                 html = STATIC_INDEX_PATH.read_bytes()
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -225,17 +274,39 @@ def make_handler(state: DashboardState) -> type[BaseHTTPRequestHandler]:
                 self.wfile.write(html)
                 return
 
-            if self.path == "/api/status":
+            if route == "/api/status":
                 self._send_json(HTTPStatus.OK, state.get_status())
                 return
 
-            if self.path == "/api/scenes":
+            if route == "/api/scenes":
                 self._send_json(HTTPStatus.OK, {"scenes": build_demo_scenes()})
+                return
+
+            if route == "/api/sensors":
+                include_camera = query.get("camera", ["1"])[0] not in ("0", "false", "no")
+                try:
+                    self._send_json(HTTPStatus.OK, state.read_live_sensors(include_camera=include_camera))
+                except Exception as exc:
+                    self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"ok": False, "error": str(exc)})
+                return
+
+            if route == "/api/camera.jpg":
+                img = state.get_latest_jpeg()
+                if not img:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "아직 촬영된 카메라 이미지가 없습니다."})
+                    return
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(img)))
+                self.end_headers()
+                self.wfile.write(img)
                 return
 
             self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Not found"})
 
         def do_POST(self) -> None:
+            route = urlparse(self.path).path
             length = int(self.headers.get("Content-Length", "0"))
             raw_body = self.rfile.read(length) if length > 0 else b"{}"
             try:
@@ -244,12 +315,19 @@ def make_handler(state: DashboardState) -> type[BaseHTTPRequestHandler]:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": f"잘못된 JSON: {exc}"})
                 return
 
-            if self.path == "/api/reset":
+            if route == "/api/reset":
                 state.reset()
                 self._send_json(HTTPStatus.OK, {"ok": True, **state.get_status()})
                 return
 
-            if self.path == "/api/inspect":
+            if route == "/api/tare":
+                try:
+                    self._send_json(HTTPStatus.OK, state.tare_scale())
+                except Exception as exc:
+                    self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"ok": False, "error": str(exc)})
+                return
+
+            if route == "/api/inspect":
                 try:
                     resp = state.run_inspection(body)
                     self._send_json(HTTPStatus.OK, resp)
@@ -275,6 +353,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--baudrate", type=int, default=115200)
     p.add_argument("--camera", type=int, default=0)
     p.add_argument("--image", default=None)
+    p.add_argument("--yolo-conf", type=float, default=0.5, help="YOLO 최소 확신도 임계값 (기본: 0.5)")
     p.add_argument("--mqtt-host", default=None, help="실물 모드에서 관리자 알림 발행할 MQTT 호스트 (예: 127.0.0.1)")
     p.add_argument("--mqtt-port", type=int, default=1883)
     p.add_argument("--guard-log", default="experiments/logs/guard_blocks_demo.jsonl")
@@ -294,6 +373,7 @@ def main(argv: list[str] | None = None) -> int:
             baudrate=args.baudrate,
             camera=args.camera,
             image_path=args.image,
+            yolo_conf=args.yolo_conf,
             mqtt_host=args.mqtt_host,
             mqtt_port=args.mqtt_port,
             guard_log=args.guard_log,

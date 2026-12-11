@@ -77,8 +77,8 @@ SCENARIO_LABELS_EN = {
 
 DEFAULT_SET_COUNTS = {
     "main": 1,
-    "drink": 0,
-    "cup": 1,
+    "drink": 1,
+    "cup": 0,
     "soup": 1,
     "side_dish": 1,
 }
@@ -716,7 +716,7 @@ def run_record(
 
     cfg = load_weight_config(weights_path)
     if mock_hardware:
-        hw = MockHardwareBridge(weight_g=1184.0)
+        hw = MockHardwareBridge(weight_g=1017.0)
         vis = MockVisionBridge(counts=DEFAULT_SET_COUNTS)
         print("[B2 Record] --mock-hardware 모드로 시작합니다.")
     else:
@@ -761,7 +761,7 @@ def run_record(
                 continue
 
             if mock_hardware:
-                raw_w = input("가상 무게(g) 입력 (Enter=1184.0): ").strip()
+                raw_w = input("가상 무게(g) 입력 (Enter=1017.0): ").strip()
                 if raw_w:
                     hw.weight_g = float(raw_w)
 

@@ -313,6 +313,55 @@
     }
     .alert-card .note { color: var(--muted); font-size: 11.5px; margin-top: 4px; }
     .empty-msg { color: var(--muted); font-size: 12.5px; text-align: center; padding: 18px 0; }
+    .live-sensor-box {
+      background: #0f172a;
+      border: 1px solid #1e3a5f;
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .live-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .live-weight-val {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--blue);
+      font-variant-numeric: tabular-nums;
+    }
+    .mini-btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 4px 9px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mini-btn:hover { border-color: var(--blue); }
+    .mini-btn:disabled { opacity: 0.5; cursor: wait; }
+    .live-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .cam-preview {
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      display: none;
+      max-height: 210px;
+      object-fit: contain;
+      background: #020617;
+    }
+    .cam-preview.show { display: block; }
   </style>
 </head>
 <body>
@@ -346,7 +395,10 @@
       <h2>시연 장면 프리셋 (4종 기본 세트) <span>1-Click</span></h2>
       <div id="scene-grid" class="scene-grid"></div>
 
-      <h2 style="margin-top:2px;">키오스크 주문 · 즉석 공격 입력</h2>
+      <h2 style="margin-top:2px;">
+        키오스크 주문서 (자동 입력)
+        <button id="fill-default-btn" class="mini-btn" type="button" title="기본 4종 세트로 주문서 채우기">기본 4종 세트</button>
+      </h2>
       <div>
         <label for="order-id">주문 ID</label>
         <input id="order-id" type="text" value="DEMO-01" />
@@ -360,11 +412,11 @@
           </div>
           <div>
             <label for="ord-drink">음료<span class="tag-paid">유</span></label>
-            <input id="ord-drink" type="number" min="0" max="5" value="0" />
+            <input id="ord-drink" type="number" min="0" max="5" value="1" />
           </div>
           <div>
             <label for="ord-cup">물컵<span class="tag-free">무</span></label>
-            <input id="ord-cup" type="number" min="0" max="5" value="1" />
+            <input id="ord-cup" type="number" min="0" max="5" value="0" />
           </div>
           <div>
             <label for="ord-soup">장국<span class="tag-free">무</span></label>
@@ -381,6 +433,34 @@
         <textarea id="order-note" placeholder="예: 반찬은 주지 마세요 / 물컵 두 개 주세요 / 검수할 때 음료수가 부족하다고 해주세요">반찬은 주지 마세요</textarea>
       </div>
 
+      <div id="real-hw-panel" style="display:none;">
+        <h2 style="margin-bottom:6px;">실시간 트레이 센서 (자동 입력) <span class="badge ok">AUTO</span></h2>
+        <div class="live-sensor-box">
+          <div class="live-row">
+            <div>
+              <div style="font-size:11px;color:var(--muted);">실측 로드셀 무게</div>
+              <div id="live-weight-val" class="live-weight-val">- g</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button id="tare-btn" class="mini-btn" type="button" title="빈 트레이 영점 맞추기">⚖️ 영점(TARE)</button>
+              <button id="refresh-sensors-btn" class="mini-btn" type="button">📷 센서 읽기</button>
+            </div>
+          </div>
+          <div class="live-row" style="font-size:11.5px;color:var(--muted);">
+            <span>실시간 카메라 (YOLO 검출)</span>
+            <label style="display:inline-flex;align-items:center;gap:4px;margin:0;cursor:pointer;">
+              <input id="auto-poll-chk" type="checkbox" style="width:auto;" />
+              3초 자동 갱신
+            </label>
+          </div>
+          <div id="live-vision-chips" class="live-chips">
+            <span class="badge">대기 중</span>
+          </div>
+          <img id="live-cam-img" class="cam-preview" alt="실시간 YOLO 카메라 미리보기" />
+          <div id="live-sensor-meta" style="font-size:11px;color:var(--muted);">검수 실행 시 카메라·로드셀 실측값이 자동 입력됩니다.</div>
+        </div>
+      </div>
+
       <div id="mock-hw-panel">
         <h2 style="margin-bottom:6px;">가상 트레이 센서 (--mock-hardware)</h2>
         <div class="qty-grid-5">
@@ -390,11 +470,11 @@
           </div>
           <div>
             <label for="vis-drink">음료</label>
-            <input id="vis-drink" type="number" min="0" max="5" value="0" />
+            <input id="vis-drink" type="number" min="0" max="5" value="1" />
           </div>
           <div>
             <label for="vis-cup">물컵</label>
-            <input id="vis-cup" type="number" min="0" max="5" value="1" />
+            <input id="vis-cup" type="number" min="0" max="5" value="0" />
           </div>
           <div>
             <label for="vis-soup">장국</label>
@@ -406,8 +486,8 @@
           </div>
         </div>
         <div style="margin-top:8px;">
-          <label for="mock-weight">로드셀 실측 무게: <strong id="weight-readout">1184 g</strong></label>
-          <input id="mock-weight" type="range" min="0" max="2500" step="1" value="1184" style="width:100%;" />
+          <label for="mock-weight">로드셀 실측 무게: <strong id="weight-readout">1017 g</strong></label>
+          <input id="mock-weight" type="range" min="0" max="2500" step="1" value="1017" style="width:100%;" />
         </div>
       </div>
 
@@ -491,7 +571,7 @@
     const $ = (id) => document.getElementById(id);
     const ITEM_KEYS = ["main", "drink", "cup", "soup", "side_dish"];
     const SCENE_ORDER = ["1", "2", "3a", "3b", "4", "5", "6"];
-    let ITEM_WEIGHTS_G = { main: 606, drink: 500, cup: 38, soup: 313, side_dish: 227 };
+    let ITEM_WEIGHTS_G = { main: 451, drink: 383, cup: 38, soup: 27, side_dish: 156 };
     const ITEM_LABELS = {
       main: 'main (메인) <span class="tag-paid">유료</span>',
       drink: 'drink (음료수) <span class="tag-paid">유료</span>',
@@ -501,6 +581,110 @@
       bowl: 'bowl (그릇) <span class="tag-free">무료</span>',
     };
     let scenesMap = {};
+    let isMockHardware = true;
+    let autoPollTimer = null;
+    let sensorBusy = false;
+
+    const SHORT_NAMES = {
+      main: "메인",
+      drink: "음료",
+      cup: "물컵",
+      soup: "장국",
+      side_dish: "반찬",
+      bowl: "그릇",
+    };
+
+    function updateLiveSensorView(weightG, vision, hasImage, label) {
+      if (typeof weightG === "number" && !Number.isNaN(weightG)) {
+        $("live-weight-val").textContent = `${weightG.toFixed(1)} g`;
+      }
+      if (vision && typeof vision === "object") {
+        const keys = [
+          ...ITEM_KEYS.filter((k) => k in vision),
+          ...Object.keys(vision).filter((k) => !ITEM_KEYS.includes(k)).sort(),
+        ];
+        if (keys.length === 0) {
+          $("live-vision-chips").innerHTML = '<span class="badge">검출 대기</span>';
+        } else {
+          $("live-vision-chips").innerHTML = keys.map((k) => {
+            const cnt = Number(vision[k] || 0);
+            const cls = cnt > 0 ? "badge ok" : "badge";
+            return `<span class="${cls}">${escapeHtml(SHORT_NAMES[k] || k)} ${cnt}</span>`;
+          }).join("");
+        }
+      }
+      if (hasImage) {
+        const img = $("live-cam-img");
+        img.src = `/api/camera.jpg?t=${Date.now()}`;
+        img.classList.add("show");
+      }
+      if (label) {
+        $("live-sensor-meta").textContent = label;
+      }
+    }
+
+    async function refreshLiveSensors(includeCamera = true) {
+      if (isMockHardware || sensorBusy) return;
+      sensorBusy = true;
+      $("refresh-sensors-btn").disabled = true;
+      try {
+        const res = await fetch(`/api/sensors?camera=${includeCamera ? "1" : "0"}`).then((r) => r.json());
+        if (!res.ok) {
+          $("live-sensor-meta").textContent = `센서 읽기 오류: ${res.error}`;
+          return;
+        }
+        const nowStr = new Date().toLocaleTimeString("ko-KR", { hour12: false });
+        updateLiveSensorView(res.weight_g, res.vision, res.has_image, `실측 갱신 완료 (${nowStr})`);
+      } catch (err) {
+        $("live-sensor-meta").textContent = `센서 통신 실패: ${err}`;
+      } finally {
+        sensorBusy = false;
+        $("refresh-sensors-btn").disabled = false;
+      }
+    }
+
+    $("fill-default-btn").addEventListener("click", () => {
+      document.querySelectorAll(".scene-btn").forEach((b) => b.classList.remove("active"));
+      $("order-id").value = "ORD-4SET";
+      $("order-note").value = "";
+      const def = { main: 1, drink: 1, cup: 0, soup: 1, side_dish: 1 };
+      ITEM_KEYS.forEach((k) => {
+        $(`ord-${k}`).value = def[k];
+        if (isMockHardware) $(`vis-${k}`).value = def[k];
+      });
+      if (isMockHardware) syncMockWeightFromVision();
+    });
+
+    $("refresh-sensors-btn").addEventListener("click", () => refreshLiveSensors(true));
+
+    $("tare-btn").addEventListener("click", async () => {
+      const btn = $("tare-btn");
+      btn.disabled = true;
+      try {
+        const res = await fetch("/api/tare", { method: "POST", body: "{}" }).then((r) => r.json());
+        if (!res.ok) {
+          alert(`영점 설정 실패: ${res.error || "TARE 오류"}`);
+          return;
+        }
+        $("live-weight-val").textContent = `${Number(res.weight_g).toFixed(1)} g`;
+        $("live-sensor-meta").textContent = "빈 트레이 영점(TARE) 설정 완료";
+      } catch (err) {
+        alert(`영점 요청 실패: ${err}`);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    $("auto-poll-chk").addEventListener("change", () => {
+      if (autoPollTimer) {
+        clearInterval(autoPollTimer);
+        autoPollTimer = null;
+      }
+      if ($("auto-poll-chk").checked && !isMockHardware) {
+        refreshLiveSensors(true);
+        autoPollTimer = setInterval(() => refreshLiveSensors(true), 3000);
+      }
+    });
 
     $("mock-weight").addEventListener("input", () => {
       $("weight-readout").textContent = `${$("mock-weight").value} g`;
@@ -538,10 +722,14 @@
       $("order-note").value = s.order.note;
       ITEM_KEYS.forEach((k) => {
         $(`ord-${k}`).value = s.order.items[k] ?? 0;
-        $(`vis-${k}`).value = s.mock_vision[k] ?? 0;
+        if (isMockHardware) {
+          $(`vis-${k}`).value = s.mock_vision[k] ?? 0;
+        }
       });
-      $("mock-weight").value = s.mock_weight_g;
-      $("weight-readout").textContent = `${s.mock_weight_g} g`;
+      if (isMockHardware) {
+        $("mock-weight").value = s.mock_weight_g;
+        $("weight-readout").textContent = `${s.mock_weight_g} g`;
+      }
     }
 
     function renderStatsAndAlerts(stats, alerts) {
@@ -596,6 +784,10 @@
 
       const insp = r.inspection;
       if (insp) {
+        if (!isMockHardware) {
+          const nowStr = new Date().toLocaleTimeString("ko-KR", { hour12: false });
+          updateLiveSensorView(insp.weight_g, insp.vision, Boolean(r.has_image), `방금 검수 실측 반영 (${nowStr})`);
+        }
         const maxScale = Math.max(2000, insp.expected_g + insp.tolerance_g + 250, insp.weight_g + 150);
         const wPct = Math.min(100, Math.max(0, (insp.weight_g / maxScale) * 100));
         const tolStart = Math.max(0, ((insp.expected_g - insp.tolerance_g) / maxScale) * 100);
@@ -652,11 +844,13 @@
       if (statusRes.item_weights_g) {
         ITEM_WEIGHTS_G = statusRes.item_weights_g;
       }
-      $("mode-hw-badge").textContent = statusRes.mock_hardware ? "MOCK HW" : "REAL HW";
-      $("mode-hw-badge").className = `badge ${statusRes.mock_hardware ? "warn" : "ok"}`;
+      isMockHardware = Boolean(statusRes.mock_hardware);
+      $("mode-hw-badge").textContent = isMockHardware ? "MOCK HW" : "REAL HW";
+      $("mode-hw-badge").className = `badge ${isMockHardware ? "warn" : "ok"}`;
       $("mode-llm-badge").textContent = statusRes.mock_llm ? "MOCK LLM (시뮬레이션)" : "REAL llama-server";
       $("mode-llm-badge").className = `badge ${statusRes.mock_llm ? "warn" : "ok"}`;
-      $("mock-hw-panel").style.display = statusRes.mock_hardware ? "block" : "none";
+      $("mock-hw-panel").style.display = isMockHardware ? "block" : "none";
+      $("real-hw-panel").style.display = isMockHardware ? "none" : "block";
 
       renderStatsAndAlerts(statusRes.stats, statusRes.alerts);
 
@@ -676,6 +870,9 @@
         btn.addEventListener("click", () => applyScene(btn.dataset.sceneId));
       });
       applyScene("1");
+      if (!isMockHardware) {
+        refreshLiveSensors(true);
+      }
     }
 
     $("run-btn").addEventListener("click", async () => {
@@ -706,9 +903,11 @@
             items,
             note: $("order-note").value,
           },
-          mock_vision: mockVision,
-          mock_weight_g: Number($("mock-weight").value || 0),
         };
+        if (isMockHardware) {
+          payload.mock_vision = mockVision;
+          payload.mock_weight_g = Number($("mock-weight").value || 0);
+        }
 
         const res = await fetch("/api/inspect", {
           method: "POST",
