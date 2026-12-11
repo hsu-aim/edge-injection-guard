@@ -2,6 +2,8 @@
 
 오케스트레이터를 **MQTT 대기 모드 그대로** 돌리면서, 카메라 YOLO 인식·로드셀 무게·MQTT 메시지·LLM 함수 호출을 한 화면과 터미널 로그로 실시간으로 보여 주는 시연·테스트 도구입니다. `orchestrator/` 코드는 고치지 않고 실행 시점에 브리지와 로그 지점만 바꿔 끼웁니다.
 
+시연 시나리오 4개와 실행 순서(1~6단계)는 [`DEMO_GUIDE.md`](DEMO_GUIDE.md)에 있습니다.
+
 `demo/dashboard.py`와의 차이는 다음과 같습니다.
 
 | | `demo/dashboard.py` | `demo/live_view/` |
@@ -25,6 +27,7 @@
 | `scenarios.json` | 화면의 시나리오 버튼 (주문 JSON + 준비할 트레이 상태) |
 | `mini_broker.py` | mosquitto가 없을 때 쓰는 최소 MQTT 3.1.1 브로커 (127.0.0.1 전용) |
 | `config.sh` | 공통 설정. 환경변수 또는 `~/.eig_live.env`로 덮어씀 |
+| `DEMO_GUIDE.md` | 시연 시나리오 4개와 실행 순서 |
 
 ## 실행
 

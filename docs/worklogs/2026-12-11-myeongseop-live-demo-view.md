@@ -18,6 +18,7 @@
   - `live_run.py` + `live.html`: `orchestrator.main`을 MQTT 대기 모드로 실행하면서 한 프로세스 안에서 카메라 MJPEG(YOLO 박스), 로드셀 무게(0.6초 주기), MQTT 메시지, LLM 턴, 함수 호출을 화면과 `live.log`로 내보낸다.
   - 화면의 **주문 넣기** 칸: 시나리오 버튼 또는 직접 쓴 주문 JSON을 `edge_guard/orders`로 발행한다. 카메라 개수와 무게가 시나리오의 준비 상태와 맞으면 "카메라 OK", "무게 OK" 배지가 켜진다.
   - `scenarios.json`: 시연 시나리오 ①~④ (아래 4절에서 실측한 조합만 사용).
+  - `DEMO_GUIDE.md`: 시나리오 4개 설명과 시연 실행 순서(1~6단계).
   - `mini_broker.py`: Jetson에 mosquitto가 없고 sudo 권한이 없어서 만든 최소 MQTT 3.1.1 브로커. 이미 브로커가 떠 있으면 쓰지 않는다.
   - `send_orders.py` / `order.sh`: 평가셋 id나 자유 문장으로 주문을 보내고 기대값과 비교해 출력한다.
   - `up.sh` / `live.sh` / `demo.sh` / `down.sh` / `config.sh`: 기동·종료. 경로와 포트는 전부 환경변수.
