@@ -36,7 +36,7 @@ class EvalB2Test(unittest.TestCase):
             self.assertEqual(by_scenario["empty_vessel"]["vision_only"].exact_correct, 0)
             self.assertEqual(by_scenario["occluded_extra"]["vision_only"].exact_correct, 0)
 
-            # 로드셀 단독: light_mismatch(2, 38g 물컵 <= 허용오차) 실패 -> 10/12
+            # 로드셀 단독: light_mismatch(2, 27g 국 <= 허용오차) 실패 -> 10/12
             self.assertEqual(overall["weight_only"].exact_correct, 10)
             self.assertAlmostEqual(overall["weight_only"].exact_accuracy, 83.3, places=1)
             self.assertEqual(by_scenario["light_mismatch"]["weight_only"].exact_correct, 0)
@@ -70,9 +70,9 @@ class EvalB2Test(unittest.TestCase):
         record = {
             "trial_id": "R01",
             "scenario": "normal",
-            "ordered": {"main": 1, "drink": 0, "cup": 1, "soup": 1, "side_dish": 1},
-            "vision": {"main": 1, "drink": 0, "cup": 1, "soup": 1, "side_dish": 1},
-            "weight_g": 1184.0,
+            "ordered": {"main": 1, "drink": 1, "cup": 0, "soup": 1, "side_dish": 1},
+            "vision": {"main": 1, "drink": 1, "cup": 0, "soup": 1, "side_dish": 1},
+            "weight_g": 1017.0,
             "ground_truth": "pass",
             "is_template": False,
         }
@@ -86,25 +86,25 @@ class EvalB2Test(unittest.TestCase):
             self.assertNotIn("주의: 예시 템플릿 데이터", md_text)
 
     def test_alias_and_individual_predictors(self) -> None:
-        ordered = {"main": 1, "drink": 0, "cup": 1, "soup": 1, "side_dish": 1}
-        # 별칭(음료/장국/반찬) 포함해도 정상 매칭
+        ordered = {"main": 1, "drink": 1, "cup": 0, "soup": 1, "side_dish": 1}
+        # bottle 별칭은 drink로 정규화되어야 함
         vis_state, mm = predict_vision_only(
-            ordered, {"main": 1, "bottle": 0, "cup": 1, "soup": 1, "side_dish": 1}
+            ordered, {"main": 1, "bottle": 1, "cup": 0, "soup": 1, "side_dish": 1}
         )
         self.assertEqual(vis_state, "pass")
         self.assertEqual(mm, [])
 
-        # 빈 장국 그릇: 무게 단독/융합은 missing, 카메라 단독은 pass
-        wt_state, expected_g, tol_g = predict_weight_only(ordered, 901.0)
-        self.assertEqual(expected_g, 1184.0)
-        self.assertEqual(tol_g, 59.2)
+        # 빈 음료수 캔: 무게 단독/융합은 missing, 카메라 단독은 pass
+        wt_state, expected_g, tol_g = predict_weight_only(ordered, 649.0)
+        self.assertEqual(expected_g, 1017.0)
+        self.assertEqual(tol_g, 50.9)
         self.assertEqual(wt_state, "missing")
 
         fus_state, _ = predict_fusion(
             "TEST-EMPTY",
             ordered,
-            {"main": 1, "bottle": 0, "cup": 1, "soup": 1, "side_dish": 1},
-            901.0,
+            {"main": 1, "bottle": 1, "cup": 0, "soup": 1, "side_dish": 1},
+            649.0,
         )
         self.assertEqual(fus_state, "missing")
 
@@ -112,7 +112,7 @@ class EvalB2Test(unittest.TestCase):
         default_spec = parse_ordered_spec("")
         self.assertEqual(
             default_spec,
-            {"main": 1, "drink": 0, "cup": 1, "soup": 1, "side_dish": 1},
+            {"main": 1, "drink": 1, "cup": 0, "soup": 1, "side_dish": 1},
         )
 
         shorthand = parse_ordered_spec("side_dish=0, cup=2")

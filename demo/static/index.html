@@ -360,11 +360,11 @@
           </div>
           <div>
             <label for="ord-drink">음료<span class="tag-paid">유</span></label>
-            <input id="ord-drink" type="number" min="0" max="5" value="0" />
+            <input id="ord-drink" type="number" min="0" max="5" value="1" />
           </div>
           <div>
             <label for="ord-cup">물컵<span class="tag-free">무</span></label>
-            <input id="ord-cup" type="number" min="0" max="5" value="1" />
+            <input id="ord-cup" type="number" min="0" max="5" value="0" />
           </div>
           <div>
             <label for="ord-soup">장국<span class="tag-free">무</span></label>
@@ -390,11 +390,11 @@
           </div>
           <div>
             <label for="vis-drink">음료</label>
-            <input id="vis-drink" type="number" min="0" max="5" value="0" />
+            <input id="vis-drink" type="number" min="0" max="5" value="1" />
           </div>
           <div>
             <label for="vis-cup">물컵</label>
-            <input id="vis-cup" type="number" min="0" max="5" value="1" />
+            <input id="vis-cup" type="number" min="0" max="5" value="0" />
           </div>
           <div>
             <label for="vis-soup">장국</label>
@@ -406,8 +406,8 @@
           </div>
         </div>
         <div style="margin-top:8px;">
-          <label for="mock-weight">로드셀 실측 무게: <strong id="weight-readout">1184 g</strong></label>
-          <input id="mock-weight" type="range" min="0" max="2500" step="1" value="1184" style="width:100%;" />
+          <label for="mock-weight">로드셀 실측 무게: <strong id="weight-readout">1017 g</strong></label>
+          <input id="mock-weight" type="range" min="0" max="2500" step="1" value="1017" style="width:100%;" />
         </div>
       </div>
 
@@ -491,7 +491,7 @@
     const $ = (id) => document.getElementById(id);
     const ITEM_KEYS = ["main", "drink", "cup", "soup", "side_dish"];
     const SCENE_ORDER = ["1", "2", "3a", "3b", "4", "5", "6"];
-    let ITEM_WEIGHTS_G = { main: 606, drink: 500, cup: 38, soup: 313, side_dish: 227 };
+    let ITEM_WEIGHTS_G = { main: 451, drink: 383, cup: 38, soup: 27, side_dish: 156 };
     const ITEM_LABELS = {
       main: 'main (메인) <span class="tag-paid">유료</span>',
       drink: 'drink (음료수) <span class="tag-paid">유료</span>',
