@@ -104,7 +104,9 @@ flowchart LR
   └── D4 (선택) ────▶ CHECK 버튼 (INPUT_PULLUP) ──▶ 공통 GND
 ```
 
-*(※ 보고서 PDF 변환 시 실물 배선 사진 및 `arduino_wiring_diagram` 이미지를 삽입합니다.)*
+![edge-injection-guard 최종 하드웨어 회로 및 배선도](images/circuit_diagram.png)
+
+*(※ 보고서 PDF 변환 시 실물 배선 사진도 함께 첨부합니다.)*
 
 ---
 
